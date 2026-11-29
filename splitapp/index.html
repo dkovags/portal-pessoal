@@ -745,6 +745,7 @@ else{
         if(u.error){for(const k in body)if(k!=='atualizado_em'&&!(k in pend))pend[k]=body[k];st('falha ao salvar, tentando de novo');clearTimeout(tm);tm=setTimeout(flush,5000)}else st('salvo')}
       function flush(){clearTimeout(tm);return salvando=salvando.then(enviar,enviar)}
       window.REMOTO={dados:r.data[0].dados,email,flush,salvar(k,v){pend[k]=v;st('alterado');clearTimeout(tm);tm=setTimeout(flush,1200)}};
+      try{if(window.registrar)window.registrar('entrou no SplitApp',{usuario:email})}catch(e){}
       document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flush()});
       window.addEventListener('beforeunload',e=>{if(Object.keys(pend).length){flush();e.preventDefault()}});
       $('gate').hidden=true;$('app').hidden=false;
@@ -754,5 +755,6 @@ else{
 }
 }
 </script>
+<script src="https://kovags.com/portal/registro.js?v=1"></script>
 </body>
 </html>

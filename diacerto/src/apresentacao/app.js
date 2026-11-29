@@ -99,6 +99,8 @@ export async function iniciar(raiz) {
     return montarApp(raiz, comAuditoria(criarCasosDeUso(infra), infra, 'operacao@exemplo.com'), { modo: 'memoria', papel: 'operacao', aceitesPendentes: [], agora: () => infra.relogio.agora(), sair });
   }
   const base = { modo: 'servidor', email: eu.email, sair, agora: () => new Date() };
+  // registro de acessos do portal kovags: quem entrou (o e-mail vem do login conferido pelo servidor do DiaCerto)
+  try { if (window.registrar) window.registrar('entrou no DiaCerto', { usuario: eu.email }); } catch (e) { /* o registro nunca atrapalha */ }
   if (!eu.papel) {
     // sem acesso ainda: autocadastro como cliente (RF14); diaristas são cadastradas pela operação
     return montarApp(raiz, api.casos, { ...base, papel: 'visitante', nome: sessao.user?.name ?? '', aceitesPendentes: [], aoCadastrar: () => location.reload() });
