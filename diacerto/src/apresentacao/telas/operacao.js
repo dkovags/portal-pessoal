@@ -6,8 +6,9 @@ import { abaParametros } from './parametros-operacao.js';
 import { abaCupons } from './cupons-operacao.js';
 import { abaRegulamento, abaAuditoria } from './regulamento-operacao.js';
 import { abaTitular, abaReceita } from './titular-operacao.js';
+import { abaDuvidas, abaPerguntasFrequentes } from './ajuda-operacao.js';
 
-const ABAS = [['cadastros', 'Cadastros'], ['atendimentos', 'Atendimentos'], ['ocorrencias', 'Ocorrências'], ['indicadores', 'Indicadores'], ['cupons', 'Cupons'], ['parametros', 'Parâmetros'], ['regulamento', 'Regulamento'], ['titular', 'LGPD'], ['receita', 'Receita'], ['acessos', 'Acessos'], ['auditoria', 'Auditoria']];
+const ABAS = [['cadastros', 'Cadastros'], ['atendimentos', 'Atendimentos'], ['ocorrencias', 'Ocorrências'], ['duvidas', 'Dúvidas'], ['faq', 'Perguntas frequentes'], ['indicadores', 'Indicadores'], ['cupons', 'Cupons'], ['parametros', 'Parâmetros'], ['regulamento', 'Regulamento'], ['titular', 'LGPD'], ['receita', 'Receita'], ['acessos', 'Acessos'], ['auditoria', 'Auditoria']];
 const STATUS_AT = { solicitado: 'Aguardando aceite', aceito: 'Confirmado', em_andamento: 'Em andamento', concluido: 'Concluído', recusado: 'Recusado', cancelado: 'Cancelado' };
 const PENDENCIA = { sem_acolhimento: 'Sem acolhimento no prazo', acao_vencida: 'Próxima ação vencida' };
 
@@ -150,7 +151,7 @@ async function abaIndicadores(ctx) {
 
 export async function telaOperacao(ctx, rota) {
   const aba = ABAS.some(([k]) => k === rota.params[0]) ? rota.params[0] : 'cadastros';
-  const conteudo = await { cadastros: abaCadastros, atendimentos: abaAtendimentos, ocorrencias: abaOcorrencias, indicadores: abaIndicadores, cupons: abaCupons, parametros: abaParametros, regulamento: abaRegulamento, titular: abaTitular, receita: abaReceita, acessos: abaAcessos, auditoria: abaAuditoria }[aba](ctx, rota);
+  const conteudo = await { cadastros: abaCadastros, atendimentos: abaAtendimentos, ocorrencias: abaOcorrencias, duvidas: abaDuvidas, faq: abaPerguntasFrequentes, indicadores: abaIndicadores, cupons: abaCupons, parametros: abaParametros, regulamento: abaRegulamento, titular: abaTitular, receita: abaReceita, acessos: abaAcessos, auditoria: abaAuditoria }[aba](ctx, rota);
   return {
     html: html`
       <header class="topo entre"><h1 class="titulo">Operação</h1><a class="link-forte" href="#/">Início</a></header>

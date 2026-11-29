@@ -24,3 +24,4 @@ export * from './titular.js';
 export * from './mensagem.js';
 export * from './busca.js';
 export * from './financeiro.js';
+export * from './ajuda.js';

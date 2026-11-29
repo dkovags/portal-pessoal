@@ -207,6 +207,25 @@ export function repositorioSolicitacoesEmMemoria() {
   };
 }
 
+/** @returns {import('../../aplicacao/portas.js').RepositorioRespostasDeAjuda} */
+export function repositorioRespostasDeAjudaEmMemoria(iniciais = []) {
+  const dados = new Map(iniciais.map((r) => [r.id, clonar(r)]));
+  return {
+    async listar() { return [...dados.values()].map(clonar); },
+    async obter(id) { return dados.has(id) ? clonar(dados.get(id)) : null; },
+    async salvar(r) { dados.set(r.id, clonar(r)); },
+  };
+}
+
+/** @returns {import('../../aplicacao/portas.js').RepositorioDuvidas} */
+export function repositorioDuvidasEmMemoria() {
+  const dados = new Map();
+  return {
+    async listar() { return [...dados.values()].map(clonar); },
+    async salvar(d) { dados.set(d.id, clonar(d)); },
+  };
+}
+
 /** @returns {import('../../aplicacao/portas.js').RepositorioMensagens} */
 export function repositorioMensagensEmMemoria() {
   const dados = new Map();

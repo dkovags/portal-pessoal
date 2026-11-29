@@ -7,6 +7,8 @@ export const ACOES_AUDITADAS = Object.freeze({
   resolverOcorrencia: 'Resolveu ocorrência', registrarOcorrencia: 'Registrou ocorrência', alterarParametros: 'Mudou parâmetros',
   salvarCupom: 'Salvou cupom', liberarRepassesVencidos: 'Liberou repasses', abrirMedida: 'Abriu medida', decidirMedida: 'Decidiu medida',
   responderSolicitacaoTitular: 'Respondeu pedido LGPD',
+  salvarRespostaDeAjuda: 'Salvou resposta da base', aprovarRespostaDeAjuda: 'Aprovou resposta da base', aposentarRespostaDeAjuda: 'Aposentou resposta da base',
+  registrarDuvida: 'Registrou dúvida',
 });
 
 const resumir = (v, n = 1500) => {

@@ -70,6 +70,10 @@ a raiz (`apresentacao/api/funcao.js`) usa os repositórios Postgres.
 
 - Projeto atual: `banco/projeto-diacerto/001_esquema.sql` (esquema) e `002_carga_ficticia.sql`
   (gerado por `node banco/gerar-carga.js`).
+- `banco/projeto-diacerto/016`: perguntas frequentes (base de respostas com as 21 respostas iniciais) e registro de
+  dúvidas (só cria tabelas e grava as respostas iniciais).
+- `banco/projeto-diacerto/014` e `015`: transporte por região, regiões preferenciais e acompanhamento de ocorrências
+  (só acrescentam).
 - `banco/projeto-diacerto/013`: mensagens dentro do atendimento (só cria a tabela).
 - `banco/projeto-diacerto/012`: pedidos do titular de dados (só cria a tabela).
 - `banco/projeto-diacerto/011`: medidas, bloqueios e trilha de auditoria (só cria tabelas).
@@ -98,6 +102,12 @@ a raiz (`apresentacao/api/funcao.js`) usa os repositórios Postgres.
 - **Ocorrências:** registro (dano, falta, atraso, qualidade, assédio ou risco, acidente) e resolução com reembolso.
   Assédio, risco e acidente são sempre graves e avisam a operação. Reembolso só em dano (até R$ 500) ou falta da
   profissional (até o valor pago), feito pelo provedor e nunca descontado da profissional.
+- **Dúvidas:** registro de cada pergunta recebida por WhatsApp, e-mail ou telefone, sem dados pessoais (contatos
+  são ocultados), com canal, categoria, minutos gastos e a resposta da base usada. O resumo do período mostra o
+  tempo gasto e quantas dúvidas a base ainda não cobre.
+- **Perguntas frequentes:** a base de respostas, cada uma com fonte, categoria e público. Toda edição volta para
+  rascunho; só as aprovadas aparecem em `#/perguntas`, e aposentar tira da página sem apagar o histórico. O
+  futuro chatbot vai usar só esta base.
 - **Parâmetros:** comissão, taxas, piso, política de cancelamento e regras do pacote, com motivo obrigatório e
   histórico (quem, quando, o que mudou). Cada versão vale para reservas e pacotes novos; o que já foi contratado
   guarda os valores e a política da época. Quem ficou abaixo de um piso novo é listado, e o painel dela avisa.
@@ -187,6 +197,9 @@ a raiz (`apresentacao/api/funcao.js`) usa os repositórios Postgres.
   Assédio, risco e acidente são graves e avisam a operação. A profissional pede ajuda sem o cliente saber.
 - **Avaliações:** até 30 dias depois do atendimento concluído, uma por lado. A do cliente aparece no perfil da
   profissional sem identificar o cliente; a da profissional sobre o cliente é interna. A operação vê as duas.
+
+- Perguntas frequentes (`#/perguntas`): busca sem acento nas respostas aprovadas, com link na tela inicial, em
+  "Pedir ajuda" e no painel da profissional; cada perfil vê as respostas para ele e as gerais.
 
 ## Regras de negócio implementadas
 

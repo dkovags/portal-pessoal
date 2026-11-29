@@ -4,7 +4,7 @@ import { RegraDeNegocioViolada, aceitesPendentes } from '../../dominio/index.js'
 
 export class SemPermissao extends Error { constructor(m = 'Você não tem permissão para esta ação.') { super(m); this.name = 'SemPermissao'; } }
 
-const publico = new Set(['solicitarContato', 'parametrosVigentes', 'cuponsVigentes']);
+const publico = new Set(['solicitarContato', 'parametrosVigentes', 'cuponsVigentes', 'perguntasFrequentes']);
 
 // quem entrou com Google mas ainda não tem acesso só pode se cadastrar como cliente, com o próprio e-mail
 const SEM_PERFIL = {
@@ -137,7 +137,7 @@ export async function autorizar(nome, args, perfil, dep, email = null) {
     if (nome === 'removerAcesso') return [args[0], perfil.email];
     if (nome === 'alterarParametros') return [{ ...(args[0] ?? {}), alteradoPor: perfil.email }];
     if (['abrirMedida', 'decidirMedida', 'responderSolicitacaoTitular'].includes(nome)) return [{ ...(args[0] ?? {}), autor: perfil.email }];
-    if (['acolherOcorrencia', 'acompanharOcorrencia'].includes(nome)) return [{ ...(args[0] ?? {}), por: perfil.email }];
+    if (['acolherOcorrencia', 'acompanharOcorrencia', 'salvarRespostaDeAjuda', 'aprovarRespostaDeAjuda', 'aposentarRespostaDeAjuda', 'registrarDuvida'].includes(nome)) return [{ ...(args[0] ?? {}), por: perfil.email }];
     if (nome === 'registrarAceites') return aceitarComoEuMesmo(args, perfil);
     if (nome === 'autocadastrarCliente') return SEM_PERFIL.autocadastrarCliente(args, perfil.email);
     return args;

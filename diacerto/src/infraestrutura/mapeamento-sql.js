@@ -194,3 +194,28 @@ export const linhaDeMensagem = (m) => ({
   id: m.id, atendimento_id: m.atendimentoId, autor_tipo: m.autor.tipo, autor_id: m.autor.id, texto: m.texto,
   contato_oculto: Boolean(m.contatoOculto), enviada_em: new Date(m.enviadaEm).toISOString(), lida_em: m.lidaEm ? new Date(m.lidaEm).toISOString() : null,
 });
+
+// Perguntas frequentes e dúvidas registradas
+const data = (v) => (v ? new Date(v) : null);
+export const respostaDeAjudaDeLinha = (l) => ({
+  id: l.id, categoria: l.categoria, publico: l.publico, pergunta: l.pergunta, variacoes: l.variacoes ?? [], resposta: l.resposta,
+  fonte: l.fonte, ordem: l.ordem, situacao: l.situacao, versao: l.versao,
+  criadaEm: data(l.criada_em), atualizadaEm: data(l.atualizada_em), atualizadaPor: l.atualizada_por,
+  aprovadaEm: data(l.aprovada_em), aprovadaPor: l.aprovada_por,
+});
+export const linhaDeRespostaDeAjuda = (r) => ({
+  id: r.id, categoria: r.categoria, publico: r.publico, pergunta: r.pergunta, variacoes: r.variacoes, resposta: r.resposta,
+  fonte: r.fonte, ordem: r.ordem, situacao: r.situacao, versao: r.versao,
+  criada_em: iso(r.criadaEm), atualizada_em: iso(r.atualizadaEm), atualizada_por: r.atualizadaPor,
+  aprovada_em: iso(r.aprovadaEm), aprovada_por: r.aprovadaPor,
+});
+export const duvidaDeLinha = (l) => ({
+  id: l.id, recebidaEm: data(l.recebida_em), canal: l.canal, perfil: l.perfil, categoria: l.categoria, pergunta: l.pergunta,
+  resposta: l.resposta, contatoOculto: l.contato_oculto, minutos: l.minutos, respostaId: l.resposta_id, atendente: l.atendente,
+  registradaEm: data(l.registrada_em),
+});
+export const linhaDeDuvida = (d) => ({
+  id: d.id, recebida_em: iso(d.recebidaEm), canal: d.canal, perfil: d.perfil, categoria: d.categoria, pergunta: d.pergunta,
+  resposta: d.resposta, contato_oculto: d.contatoOculto, minutos: d.minutos, resposta_id: d.respostaId, atendente: d.atendente,
+  registrada_em: iso(d.registradaEm),
+});

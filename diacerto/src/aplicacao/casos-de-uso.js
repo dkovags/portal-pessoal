@@ -20,6 +20,7 @@ import { criarCasosDeCupons } from './cupons.js';
 import { criarCasosDeRegulamento } from './regulamento.js';
 import { criarCasosDeAuditoria } from './auditoria.js';
 import { criarCasosDeMensagens } from './mensagens.js';
+import { criarCasosDeAjuda } from './ajuda.js';
 import { criarCasosDeTitular } from './titular.js';
 import { criarCasosDeFinanceiro } from './financeiro.js';
 
@@ -225,6 +226,7 @@ function montarCasos(dep) {
     ...(dep.solicitacoes && dep.perfis ? criarCasosDeTitular(dep) : {}),
     ...criarCasosDeFinanceiro(dep),
     ...(dep.mensagens ? criarCasosDeMensagens(dep) : {}),
+    ...(dep.respostasDeAjuda && dep.duvidas ? criarCasosDeAjuda(dep) : {}),
     /** @param {{regiao?:string, data?:string, duracao?:'diaria'|'meiaDiaria'|'todas', tarefas?:string[], precoMax?:number, notaMin?:number, levaMateriais?:boolean, ordem?:string}} f */
     async buscarProfissionais(f = {}) {
       const lista = await dep.diaristas.listar({ regiao: f.regiao });
