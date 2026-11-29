@@ -10,9 +10,11 @@ export async function telaReserva(ctx, rota) {
   const duracao = rota.query.duracao ?? 'diaria';
   const perfil = await ctx.casos.obterPerfil(id, duracao);
   const dados = await ctx.casos.meusDados({ clienteId: ctx.sessao.clienteId });
+  const meus = await ctx.casos.meusCupons({ clienteId: ctx.sessao.clienteId });
+  const sugerido = meus.usaveis[0]?.codigo ?? '';
   const e = ctx.estado('reserva-' + id, {
     data: rota.query.data || perfil.proximosHorarios[0]?.data || '', hora: null,
-    cupom: 'LANCAMENTO', cupomDigitado: 'LANCAMENTO', metodo: 'pix', observacoes: '', erro: '', enviado: null,
+    cupom: sugerido, cupomDigitado: sugerido, metodo: 'pix', observacoes: '', erro: '', enviado: null,
     // RF02: imóvel do último pedido e, por padrão, tudo o que a profissional faz
     imovel: { ...(dados.imovel ?? { tipo: 'apartamento', quartos: 1, banheiros: 1, animais: '' }) },
     tarefas: [...perfil.tarefas], materiais: 'cliente', instrucoes: '',
@@ -116,6 +118,7 @@ export async function telaReserva(ctx, rota) {
           <label class="cresce">Cupom<input data-cupom value="${e.cupomDigitado}" autocomplete="off"></label>
           <button type="button" class="btn pequeno-btn contorno" data-aplicar>${v.cupom ? 'Trocar' : 'Aplicar'}</button>
         </div>
+        ${meus.usaveis.length > 1 ? html`<div class="chips">${meus.usaveis.map((c) => html`<button type="button" class="etiqueta neutra" data-usar-cupom="${c.codigo}">${c.codigo} · ${moeda(c.valor)}</button>`)}</div>` : ''}
         ${erro(erroCupom)}
       </section>
       <section class="pilha-curta">
@@ -146,6 +149,7 @@ export async function telaReserva(ctx, rota) {
       raiz.querySelectorAll('[data-materiais]').forEach((c) => c.addEventListener('change', () => { e.materiais = c.value; }));
       raiz.querySelector('[data-cupom]')?.addEventListener('input', (ev) => { e.cupomDigitado = ev.target.value; });
       raiz.querySelector('[data-aplicar]')?.addEventListener('click', () => { e.cupom = e.cupomDigitado.trim(); ctx.redesenhar(); });
+      raiz.querySelectorAll('[data-usar-cupom]').forEach((b) => b.addEventListener('click', () => { e.cupom = e.cupomDigitado = b.dataset.usarCupom; ctx.redesenhar(); }));
       raiz.querySelectorAll('[data-metodo]').forEach((b) => b.addEventListener('click', () => { e.metodo = b.dataset.metodo; ctx.redesenhar(); }));
       raiz.querySelector('[data-enviar]').addEventListener('click', async () => {
         try {

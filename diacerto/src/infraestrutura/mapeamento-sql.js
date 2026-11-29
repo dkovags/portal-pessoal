@@ -40,6 +40,7 @@ export function atendimentoDeLinha(l) {
     cancelamento: l.cancelado_por ? { por: l.cancelado_por, em: l.cancelado_em ? new Date(l.cancelado_em) : null,
       motivo: l.motivo_cancelamento ?? '', tardio: Boolean(l.cancelamento_tardio) } : null,
     substitutoId: l.substituto_id ?? null, substituicaoRecusada: Boolean(l.substituicao_recusada),
+    cupomCodigo: l.cupom_codigo ?? null, ...(l.criado_em ? { criadoEm: new Date(l.criado_em) } : {}),
     repasse: l.repasse_status ? { status: l.repasse_status, liberarEm: new Date(l.repasse_liberar_em),
       decididoEm: l.repasse_decidido_em ? new Date(l.repasse_decidido_em) : null, origem: l.repasse_origem ?? null } : null,
     valores: {
@@ -63,6 +64,7 @@ export function linhaDeAtendimento(a) {
     cancelado_em: a.cancelamento?.em ? new Date(a.cancelamento.em).toISOString() : null,
     motivo_cancelamento: a.cancelamento?.motivo ?? '', cancelamento_tardio: Boolean(a.cancelamento?.tardio),
     substituto_id: a.substitutoId ?? null, substituicao_recusada: Boolean(a.substituicaoRecusada),
+    cupom_codigo: a.cupomCodigo ?? null, ...(a.criadoEm ? { criado_em: new Date(a.criadoEm).toISOString() } : {}),
     repasse_status: a.repasse?.status ?? null,
     repasse_liberar_em: a.repasse?.liberarEm ? new Date(a.repasse.liberarEm).toISOString() : null,
     repasse_decidido_em: a.repasse?.decididoEm ? new Date(a.repasse.decididoEm).toISOString() : null,
@@ -123,4 +125,16 @@ export const linhaDeOcorrencia = (o) => ({
   descricao: o.descricao, status: o.status, aberta_em: new Date(o.abertaEm).toISOString(),
   resolvida_em: o.resolvidaEm ? new Date(o.resolvidaEm).toISOString() : null, resolucao: o.resolucao, reembolso: o.reembolso,
   contestacao: Boolean(o.contestacao),
+});
+
+export const cupomDeLinha = (l) => ({
+  codigo: l.codigo, descricao: l.descricao, tipo: l.tipo, valor: l.valor, validoDe: new Date(l.valido_de), validoAte: new Date(l.valido_ate),
+  limitePorCliente: l.limite_por_cliente, orcamentoMensal: l.orcamento_mensal ?? null, apenasNovosClientes: Boolean(l.apenas_novos_clientes),
+  ativo: Boolean(l.ativo), clienteId: l.cliente_id ?? null, indicadorId: l.indicador_id ?? null, origemAtendimentoId: l.origem_atendimento_id ?? null,
+});
+export const linhaDeCupom = (c) => ({
+  codigo: c.codigo, descricao: c.descricao, tipo: c.tipo, valor: c.valor, valido_de: new Date(c.validoDe).toISOString(),
+  valido_ate: new Date(c.validoAte).toISOString(), limite_por_cliente: c.limitePorCliente, orcamento_mensal: c.orcamentoMensal ?? null,
+  apenas_novos_clientes: Boolean(c.apenasNovosClientes), ativo: Boolean(c.ativo), cliente_id: c.clienteId ?? null,
+  indicador_id: c.indicadorId ?? null, origem_atendimento_id: c.origemAtendimentoId ?? null,
 });

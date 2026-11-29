@@ -1,13 +1,13 @@
 // Adaptadores das portas sobre Postgres (schema diacerto), para rodar no servidor.
 // `db` = { consultar(sql, params) -> linhas, executar(sql, params) }.
 import {
-  diaristaDeLinha, linhaDeDiarista, atendimentoDeLinha, linhaDeAtendimento, pacoteDeLinha, linhaDePacote, parametroDeLinha,
+  diaristaDeLinha, linhaDeDiarista, atendimentoDeLinha, linhaDeAtendimento, pacoteDeLinha, linhaDePacote, parametroDeLinha, cupomDeLinha, linhaDeCupom,
   candidaturaDeLinha, linhaDeCandidatura, ocorrenciaDeLinha, linhaDeOcorrencia, chaveDia,
 } from '../mapeamento-sql.js';
 
 const linhaDeCliente = (c) => ({ id: c.id, nome: c.nome, endereco: c.endereco, regiao: c.regiao, celular: c.celular ?? null, imovel: c.imovel ?? null });
 
-const TABELAS = new Set(['diaristas', 'atendimentos', 'pacotes', 'candidaturas', 'ocorrencias', 'disponibilidade', 'eventos', 'clientes', 'perfis']);
+const TABELAS = new Set(['diaristas', 'atendimentos', 'pacotes', 'candidaturas', 'ocorrencias', 'disponibilidade', 'eventos', 'clientes', 'perfis', 'cupons']);
 const coluna = (c) => { if (!/^[a-z_]+$/.test(c)) throw new Error(`coluna inválida: ${c}`); return c; };
 
 function gravar(db, tabela, linha, chave = 'id') {
@@ -114,10 +114,26 @@ export function criarRepositoriosPostgres(db, relogio) {
       },
     },
     cupons: {
-      async valor(codigo) {
-        const [l] = await db.consultar('select valor from diacerto.cupons where codigo = upper(trim($1)) and ativo', [String(codigo)]);
-        return l ? l.valor : null;
+      async obter(codigo) {
+        const [l] = await db.consultar('select * from diacerto.cupons where codigo = upper(trim($1))', [String(codigo ?? '')]);
+        return l ? cupomDeLinha(l) : null;
       },
+      async listar() { return (await db.consultar('select * from diacerto.cupons')).map(cupomDeLinha); },
+      async salvar(c) { await gravar(db, 'cupons', linhaDeCupom(c), 'codigo'); },
+    },
+    interesses: {
+      async listarPorDiarista(id) {
+        return (await db.consultar('select cliente_id, diarista_id from diacerto.interesses_agenda where diarista_id = $1', [id]))
+          .map((l) => ({ clienteId: l.cliente_id, diaristaId: l.diarista_id }));
+      },
+      async doCliente(id) {
+        return (await db.consultar('select cliente_id, diarista_id from diacerto.interesses_agenda where cliente_id = $1', [id]))
+          .map((l) => ({ clienteId: l.cliente_id, diaristaId: l.diarista_id }));
+      },
+      async salvar(i) {
+        await db.executar('insert into diacerto.interesses_agenda (cliente_id, diarista_id) values ($1, $2) on conflict do nothing', [i.clienteId, i.diaristaId]);
+      },
+      async remover(c, d) { await db.executar('delete from diacerto.interesses_agenda where cliente_id = $1 and diarista_id = $2', [c, d]); },
     },
     candidaturas: {
       async listar() { return (await db.consultar('select * from diacerto.candidaturas')).map(candidaturaDeLinha); },

@@ -130,6 +130,7 @@ create table diacerto.atendimentos (
   cancelamento_tardio boolean not null default false,
   substituto_id text references diacerto.atendimentos(id),
   substituicao_recusada boolean not null default false,
+  cupom_codigo text,
   constraint atendimentos_pacote_check check ((modalidade = 'pacote') = (pacote_id is not null)),
   constraint atendimentos_repasse_check check ((status = 'concluido') = (repasse_status is not null)
     and (repasse_status is null or repasse_liberar_em is not null)
@@ -147,11 +148,6 @@ create index on diacerto.atendimentos (diarista_id, data);
 
 create index atendimentos_pacote_id_idx on diacerto.atendimentos (pacote_id);
 
-create table diacerto.cupons (
-  codigo text primary key check (codigo = upper(codigo)),
-  valor integer not null check (valor > 0),
-  ativo boolean not null default true
-);
 
 create table diacerto.eventos (
   id bigint generated always as identity primary key,
@@ -256,4 +252,32 @@ create table diacerto.locais_atendimento (
   endereco text not null check (length(endereco) between 5 and 200),
   instrucoes text not null default '' check (length(instrucoes) <= 300),
   atualizado_em timestamptz not null default now()
+);
+
+-- Cupons (RF06): campanhas da operação, códigos de indicação e créditos de quem indicou (RF10).
+create table diacerto.cupons (
+  codigo text primary key check (codigo = upper(codigo)),
+  valor integer not null check (valor > 0),
+  ativo boolean not null default true,
+  descricao text not null default '',
+  tipo text not null default 'campanha' check (tipo in ('campanha', 'indicacao', 'credito')),
+  valido_de timestamptz not null default now(),
+  valido_ate timestamptz not null default (now() + interval '90 days'),
+  limite_por_cliente smallint not null default 1 check (limite_por_cliente between 1 and 20),
+  orcamento_mensal integer check (orcamento_mensal > 0),
+  apenas_novos_clientes boolean not null default false,
+  cliente_id text references diacerto.clientes(id),
+  indicador_id text references diacerto.clientes(id),
+  origem_atendimento_id text unique references diacerto.atendimentos(id),
+  constraint cupons_validade_check check (valido_ate > valido_de)
+);
+
+alter table diacerto.atendimentos add constraint atendimentos_cupom_codigo_fkey foreign key (cupom_codigo) references diacerto.cupons(codigo);
+
+-- Pedidos de aviso quando a profissional abre agenda (RF10).
+create table diacerto.interesses_agenda (
+  cliente_id text not null references diacerto.clientes(id),
+  diarista_id text not null references diacerto.diaristas(id),
+  criado_em timestamptz not null default now(),
+  primary key (cliente_id, diarista_id)
 );

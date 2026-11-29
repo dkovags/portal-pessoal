@@ -4,7 +4,7 @@ import { RegraDeNegocioViolada, aceitesPendentes } from '../../dominio/index.js'
 
 export class SemPermissao extends Error { constructor(m = 'Você não tem permissão para esta ação.') { super(m); this.name = 'SemPermissao'; } }
 
-const publico = new Set(['solicitarContato', 'parametrosVigentes']);
+const publico = new Set(['solicitarContato', 'parametrosVigentes', 'cuponsVigentes']);
 
 // quem entrou com Google mas ainda não tem acesso só pode se cadastrar como cliente, com o próprio e-mail
 const SEM_PERFIL = {
@@ -46,6 +46,10 @@ const REGRAS = {
     atualizarInstrucoesDeAcesso: ([p = {}], perfil) => [{ ...p, clienteId: perfil.clienteId }],
     conclusoesParaConfirmar: (_, perfil) => [{ clienteId: perfil.clienteId }],
     registrarFaltaDaDiarista: ([p = {}], perfil) => [{ ...p, clienteId: perfil.clienteId }],
+    meusCupons: (_, perfil) => [{ clienteId: perfil.clienteId }],
+    minhaIndicacao: (_, perfil) => [{ clienteId: perfil.clienteId }],
+    avisarQuandoAbrir: ([p = {}], perfil) => [{ diaristaId: p.diaristaId, clienteId: perfil.clienteId }],
+    cancelarAvisoDeAgenda: ([p = {}], perfil) => [{ diaristaId: p.diaristaId, clienteId: perfil.clienteId }],
     substituicoesPendentes: (_, perfil) => [{ clienteId: perfil.clienteId }],
     pedirSubstituta: ([p = {}], perfil) => [{ ...p, clienteId: perfil.clienteId }],
     recusarSubstituicao: ([p = {}], perfil) => [{ ...p, clienteId: perfil.clienteId }],
