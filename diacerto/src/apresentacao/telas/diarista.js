@@ -129,6 +129,7 @@ export async function telaDiarista(ctx, rota) {
     },
 
     recebimentos: () => html`
+      <div class="linha"><a class="link-forte" href="#/informe/${ctx.agora().getFullYear()}">Informe ${ctx.agora().getFullYear()}</a><a class="link-forte" href="#/meus-dados">Meus dados</a></div>
       <div class="cartao escuro pilha-curta">
         <span class="mini claro">Recebido este mês</span>
         <strong class="valor-grande">${moeda(painel.recebidoNoMes)}</strong>

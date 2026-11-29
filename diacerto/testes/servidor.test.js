@@ -291,3 +291,20 @@ test('postgres: medida, bloqueio e auditoria gravados; operação auditada pela 
   const trilha = (await corpo(await pedir('/casos/listarAuditoria', { token: 'op@x.com', args: [{}] }))).resultado;
   assert.ok(trilha.length >= 1);
 });
+
+test('postgres: pedido LGPD gravado e respondido pela operação; recibo e extrato pela API', { skip: pular }, async () => {
+  const s = await corpo(await pedir('/casos/solicitarDireito', { token: 'ana@x.com', args: [{ tipo: 'informacao', detalhes: 'Com quem vocês compartilham meus dados?', pessoa: { tipo: 'cliente', id: 'c2' } }] }));
+  assert.equal(s.status, 200);
+  assert.deepEqual(s.resultado.pessoa, { tipo: 'cliente', id: 'c1' });
+  const r = await corpo(await pedir('/casos/responderSolicitacaoTitular', { token: 'op@x.com', args: [{ solicitacaoId: s.resultado.id, status: 'atendida', resposta: 'Só com o processador de pagamento e a profissional do atendimento.', autor: 'x' }] }));
+  assert.equal(r.resultado.respondidaPor, 'op@x.com');
+  const [linha] = await executorPsql(BANCO).consultar('select status, respondida_por from diacerto.solicitacoes_titular where id = $1', [s.resultado.id]);
+  assert.deepEqual([linha.status, linha.respondida_por], ['atendida', 'op@x.com']);
+  const dados = (await corpo(await pedir('/casos/meusDadosCompletos', { token: 'ana@x.com', args: [{}] }))).resultado;
+  assert.equal(dados.titular.email, 'ana@x.com');
+  const [rec] = (await corpo(await pedir('/casos/meusRecibos', { token: 'ana@x.com', args: [] }))).resultado;
+  const recibo = (await corpo(await pedir('/casos/reciboDoAtendimento', { token: 'ana@x.com', args: [{ atendimentoId: rec.id }] }))).resultado;
+  assert.ok(recibo.total > 0);
+  const ext = (await corpo(await pedir('/casos/extratoDeRepasses', { token: 'marlene@x.com', args: [{ mes: '2026-11', diaristaId: 'd2' }] }))).resultado;
+  assert.ok(ext.itens.length > 0);
+});

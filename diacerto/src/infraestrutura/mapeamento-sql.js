@@ -168,3 +168,14 @@ export const linhaDeMedida = (m) => ({
   manifestacao: m.manifestacao ?? null, manifestada_em: iso(m.manifestadaEm), status: m.status, decisao: m.decisao ?? null,
   fundamentacao: m.fundamentacao ?? '', decidida_por: m.decididaPor ?? null, decidida_em: iso(m.decididaEm), vigente_ate: iso(m.vigenteAte),
 });
+
+export const solicitacaoDeLinha = (l) => ({
+  id: l.id, pessoa: { tipo: l.pessoa_tipo, id: l.pessoa_id }, tipo: l.tipo, detalhes: l.detalhes, criadaEm: new Date(l.criada_em),
+  prazo: new Date(l.prazo), status: l.status, resposta: l.resposta ?? '', respondidaPor: l.respondida_por ?? null,
+  respondidaEm: l.respondida_em ? new Date(l.respondida_em) : null,
+});
+export const linhaDeSolicitacao = (s) => ({
+  id: s.id, pessoa_tipo: s.pessoa.tipo, pessoa_id: s.pessoa.id, tipo: s.tipo, detalhes: s.detalhes, criada_em: new Date(s.criadaEm).toISOString(),
+  prazo: new Date(s.prazo).toISOString(), status: s.status, resposta: s.resposta ?? '', respondida_por: s.respondidaPor ?? null,
+  respondida_em: s.respondidaEm ? new Date(s.respondidaEm).toISOString() : null,
+});

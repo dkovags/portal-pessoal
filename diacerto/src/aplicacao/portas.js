@@ -41,6 +41,12 @@
  * @property {(diaristaId:string, clienteId:string) => Promise<void>} remover
  */
 /**
+ * Pedidos do titular de dados (RF16).
+ * @typedef {object} RepositorioSolicitacoes
+ * @property {(id:string) => Promise<any|null>} obter @property {() => Promise<any[]>} listar
+ * @property {(tipo:string, id:string) => Promise<any[]>} daPessoa @property {(s:any) => Promise<void>} salvar
+ */
+/**
  * Trilha de auditoria (RF15): só acrescenta.
  * @typedef {object} RepositorioAuditoria
  * @property {(r:{em:Date, autor:string, acao:string, alvo:string|null, detalhes:string}) => Promise<void>} registrar

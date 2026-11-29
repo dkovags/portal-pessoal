@@ -21,7 +21,7 @@ export async function telaMinhas(ctx) {
   const proximo = lista.map((x) => x.proximo && { ...x.proximo, nome: x.diarista.nome, pacote: x.pacote }).filter(Boolean)
     .sort((a, b) => a.inicio - b.inicio)[0];
   return { html: html`
-    <header class="topo entre"><h1 class="titulo">Minhas diaristas</h1><span class="linha"><a class="link-forte" href="#/pacotes">Pacotes</a><a class="link-forte" href="#/">Início</a></span></header>
+    <header class="topo entre"><h1 class="titulo">Minhas diaristas</h1><span class="linha"><a class="link-forte" href="#/pacotes">Pacotes</a><a class="link-forte" href="#/meus-dados">Meus dados</a><a class="link-forte" href="#/">Início</a></span></header>
     ${blocoMedidas(medidas, restricao, ctx.agora())}
     ${substituir.map((x) => html`
       <section class="cartao pilha-curta borda-forte" aria-label="Substituição">

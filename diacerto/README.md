@@ -62,6 +62,7 @@ a raiz (`apresentacao/api/funcao.js`) usa os repositórios Postgres.
 
 - Projeto atual: `banco/projeto-diacerto/001_esquema.sql` (esquema) e `002_carga_ficticia.sql`
   (gerado por `node banco/gerar-carga.js`).
+- `banco/projeto-diacerto/012`: pedidos do titular de dados (só cria a tabela).
 - `banco/projeto-diacerto/011`: medidas, bloqueios e trilha de auditoria (só cria tabelas).
 - `banco/projeto-diacerto/010`: agenda semanal, folgas, pausa e recorrências (só acrescenta).
 - `banco/projeto-diacerto/009`: cupons com regras, cupom no atendimento e avisos de agenda (só acrescenta).
@@ -143,6 +144,15 @@ a raiz (`apresentacao/api/funcao.js`) usa os repositórios Postgres.
   já teve.
 - **Auditoria (RF15):** concessão e remoção de acesso, cadastros, ocorrências, reembolsos, parâmetros, cupons,
   repasses e medidas da operação ficam registrados com autor, data e alvo (aba Auditoria), só por inserção.
+- **Direitos do titular (RF16, `#/meus-dados`):** cliente e profissional baixam em JSON tudo o que existe sobre elas
+  (a profissional não recebe dados de clientes), o cliente corrige o cadastro (o endereço novo vale para os
+  atendimentos que não começaram) e qualquer uma faz pedidos de exclusão, correção, informação ou revogação, com
+  prazo de 15 dias. Na aba LGPD, a operação responde; a exclusão atendida anonimiza nome, contato e endereços,
+  encerra recorrências e tira o acesso, mas espera atendimentos em aberto e saldo de pacote. Ficam os registros de
+  pagamento e de aceite exigidos por lei, sem identificar a pessoa.
+- **Recibos e extratos (RF17):** recibo por atendimento (`#/recibo/<id>`, para imprimir ou salvar em PDF; não é nota
+  fiscal), extrato mensal e informe anual da profissional (`#/informe/<ano>`) e, na aba Receita, a receita da
+  plataforma no mês (comissão + taxa do cliente, menos cupons) com CSV para o contador emitir a nota.
 - **Pacote (`#/pacote/<diarista>`, `#/pacotes`):** compra explícita, paga de uma vez, com preço e política de
   cancelamento travados na compra. O saldo é calculado pelos atendimentos ligados ao pacote: pedido recusado ou
   cancelado no prazo devolve o atendimento; cancelado fora do prazo gasta o atendimento, paga a parte da
@@ -196,6 +206,7 @@ Sem `DIACERTO_PG`, esses testes são pulados.
 
 - Provedor de pagamento com split e WhatsApp reais.
 - Tarefa agendada para liberar repasses vencidos sem depender de consulta (hoje a liberação roda quando alguém abre as telas).
+- Emissão de nota fiscal da taxa de intermediação (hoje só o CSV para o contador); razão social e CNPJ no recibo.
 - Revisão jurídica dos termos e da política de privacidade, com os dados entre colchetes preenchidos.
 - Operações com várias gravações (aprovar cadastro) ainda não são atômicas.
 - Este repositório é público: dados reais de clientes e diaristas nunca devem entrar aqui.

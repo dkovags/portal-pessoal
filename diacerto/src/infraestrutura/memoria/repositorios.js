@@ -195,3 +195,14 @@ export function repositorioAuditoriaEmMemoria() {
     async listar(limite) { return dados.slice().reverse().slice(0, limite).map(clonar); },
   };
 }
+
+/** @returns {import('../../aplicacao/portas.js').RepositorioSolicitacoes} */
+export function repositorioSolicitacoesEmMemoria() {
+  const dados = new Map();
+  return {
+    async obter(id) { return dados.has(id) ? clonar(dados.get(id)) : null; },
+    async listar() { return [...dados.values()].map(clonar); },
+    async daPessoa(tipo, id) { return [...dados.values()].filter((s) => s.pessoa.tipo === tipo && s.pessoa.id === id).map(clonar); },
+    async salvar(s) { dados.set(s.id, clonar(s)); },
+  };
+}

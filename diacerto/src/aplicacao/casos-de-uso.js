@@ -19,6 +19,8 @@ import { comRepassesEmDia, pagarRepasse } from './repasses.js';
 import { criarCasosDeCupons } from './cupons.js';
 import { criarCasosDeRegulamento } from './regulamento.js';
 import { criarCasosDeAuditoria } from './auditoria.js';
+import { criarCasosDeTitular } from './titular.js';
+import { criarCasosDeFinanceiro } from './financeiro.js';
 
 const HORAS = { diaria: 8, meiaDiaria: 4 };
 
@@ -210,6 +212,8 @@ function montarCasos(dep) {
     ...criarCasosDeCupons(dep),
     ...(dep.medidas ? criarCasosDeRegulamento(dep) : {}),
     ...(dep.auditoria ? criarCasosDeAuditoria(dep) : {}),
+    ...(dep.solicitacoes && dep.perfis ? criarCasosDeTitular(dep) : {}),
+    ...criarCasosDeFinanceiro(dep),
     /** @param {{regiao?:string, data?:string, duracao?:'diaria'|'meiaDiaria'|'todas'}} f */
     async buscarProfissionais(f = {}) {
       const lista = await dep.diaristas.listar({ regiao: f.regiao });

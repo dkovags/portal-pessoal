@@ -6,6 +6,7 @@ export const ACOES_AUDITADAS = Object.freeze({
   aprovarCandidatura: 'Aprovou cadastro', reprovarCandidatura: 'Reprovou cadastro', registrarAceiteDaConduta: 'Registrou aceite da conduta',
   resolverOcorrencia: 'Resolveu ocorrência', registrarOcorrencia: 'Registrou ocorrência', alterarParametros: 'Mudou parâmetros',
   salvarCupom: 'Salvou cupom', liberarRepassesVencidos: 'Liberou repasses', abrirMedida: 'Abriu medida', decidirMedida: 'Decidiu medida',
+  responderSolicitacaoTitular: 'Respondeu pedido LGPD',
 });
 
 const resumir = (v, n = 1500) => {
@@ -17,7 +18,7 @@ const resumir = (v, n = 1500) => {
 function alvoDe(acao, args, resultado) {
   const p = args?.[0];
   if (typeof p === 'string') return p;
-  return p?.email ?? p?.ocorrenciaId ?? p?.medidaId ?? p?.codigo ?? p?.pessoa?.id ?? resultado?.id ?? resultado?.codigo ?? null;
+  return p?.email ?? p?.solicitacaoId ?? p?.ocorrenciaId ?? p?.medidaId ?? p?.codigo ?? p?.pessoa?.id ?? resultado?.id ?? resultado?.codigo ?? null;
 }
 
 export function registroDeAuditoria({ acao, autor, args, resultado, agora }) {

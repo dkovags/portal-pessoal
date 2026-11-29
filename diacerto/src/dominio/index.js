@@ -19,3 +19,5 @@ export * from './agenda.js';
 export * from './recorrencia.js';
 export * from './regulamento.js';
 export * from './auditoria.js';
+export * from './titular.js';
+export * from './financeiro.js';
