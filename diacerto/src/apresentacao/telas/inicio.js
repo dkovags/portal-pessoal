@@ -25,6 +25,7 @@ export async function telaInicio(ctx) {
         <li><strong>Reserve pelo app.</strong> Você só paga depois que a profissional aceita.</li>
         <li><strong>Gostou? Agende de novo</strong> com a mesma pessoa, avulso ou em pacote com desconto.</li>
       </ol>
+      <a class="pequeno" href="#/perguntas">Perguntas frequentes</a>
     </section>
     <section class="cartao"><p class="mudo"><strong class="tinta">Acabou de chegar a Brasília?</strong> Sem indicação de ninguém, você encontra profissionais verificadas perto de casa.</p></section>
   ` };

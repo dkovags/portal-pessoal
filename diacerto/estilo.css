@@ -92,3 +92,8 @@ button.link-forte{background:none;border:none;padding:4px 2px;font-family:inheri
 .tabela{width:100%;border-collapse:collapse}.tabela th,.tabela td{text-align:left;padding:6px 4px;border-bottom:1px solid var(--linha);vertical-align:top}.tabela th{font-weight:600;color:var(--mudo)}.tabela tr.alerta td{background:var(--ambar-claro)}
 .faixa-idioma{margin:0;background:var(--primaria-clara);color:var(--primaria-escura);font-size:12.5px;padding:6px 16px;text-align:center}
 .alerta-texto{color:var(--erro)}
+
+/* Perguntas frequentes */
+details.faq summary { cursor: pointer; list-style-position: outside; }
+details.faq[open] summary { margin-bottom: .5rem; }
+details.faq p { margin: 0; white-space: pre-line; }

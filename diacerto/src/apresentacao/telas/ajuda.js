@@ -42,6 +42,7 @@ export async function telaAjuda(ctx, rota) {
         </form>`}
       <section class="cartao pilha-curta">
         <strong class="pequeno">Outros contatos</strong>
+        <span class="mudo mini">Dúvida sobre preço, cancelamento ou pacote? Veja as <a href="#/perguntas${de === 'diarista' ? '?para=profissional' : ''}">perguntas frequentes</a>.</span>
         <span class="mudo mini">WhatsApp: [NÚMERO DE SUPORTE] · E-mail: [E-MAIL DE SUPORTE]</span>
         <span class="mudo mini">Danos materiais: reembolso de até R$ 500 por ocorrência, conforme a Política de Reembolso.</span>
       </section>`,

@@ -11,6 +11,7 @@ import { telaReserva } from './telas/reserva.js';
 import { telaMinhas } from './telas/minhas.js';
 import { telaDiarista } from './telas/diarista.js';
 import { telaAjuda } from './telas/ajuda.js';
+import { telaPerguntas } from './telas/perguntas.js';
 import { telaRemarcar } from './telas/remarcar.js';
 import { telaTrabalhe } from './telas/trabalhe.js';
 import { telaOperacao } from './telas/operacao.js';
@@ -29,7 +30,7 @@ import { idiomaSalvo, salvarIdioma, aplicarIdioma, ROTAS_SO_EM_PORTUGUES, IDIOMA
 
 const ROTAS = {
   '': telaInicio, busca: telaBusca, profissional: telaPerfil, reserva: telaReserva,
-  minhas: telaMinhas, diarista: telaDiarista, ajuda: telaAjuda, remarcar: telaRemarcar, trabalhe: telaTrabalhe,
+  minhas: telaMinhas, diarista: telaDiarista, ajuda: telaAjuda, perguntas: telaPerguntas, remarcar: telaRemarcar, trabalhe: telaTrabalhe,
   pacotes: telaPacotes, pacote: telaComprarPacote, 'meus-dados': telaMeusDados, recibo: telaRecibo, informe: telaInforme, conversa: telaConversa, termos: telaTermos, 'boas-vindas': telaBoasVindas,
   operacao: (ctx, rota) => ({ cadastro: telaCadastro, atendimento: telaAtendimentoOperacao }[rota.params[0]] ?? telaOperacao)(ctx, rota),
 };
@@ -132,7 +133,7 @@ function montarApp(raiz, casos, info) {
   /** Visitante só se cadastra; quem tem termos pendentes aceita antes de seguir; documentos sempre abrem. */
   function telaDa(rota) {
     if (rota.nome === 'termos') return telaTermos;
-    if (info.papel === 'visitante') return rota.nome === 'trabalhe' ? telaTrabalhe : telaBoasVindas;
+    if (info.papel === 'visitante') return rota.nome === 'trabalhe' ? telaTrabalhe : rota.nome === 'perguntas' ? telaPerguntas : telaBoasVindas;
     if (info.aceitesPendentes?.length) return telaAceite;
     return ROTAS[rota.nome] ?? telaInicio;
   }

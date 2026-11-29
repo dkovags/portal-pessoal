@@ -191,7 +191,8 @@ export async function telaDiarista(ctx, rota) {
       </nav>
       ${abaixoDoPiso ? html`<p class="cartao aviso-texto">O mínimo da plataforma mudou para diária ${moeda(painel.piso.diaria)} e meia diária ${moeda(painel.piso.meiaDiaria)}. Ajuste os seus preços na aba <a href="#/diarista/precos">Preços</a>.</p>` : ''}
       <section class="pilha">${(conteudo[aba] ?? conteudo.pedidos)()}</section>
-      ${ajuda('Algum problema em um atendimento? A operação ouve as duas partes.', '#/ajuda?de=diarista')}`,
+      ${ajuda('Algum problema em um atendimento? A operação ouve as duas partes.', '#/ajuda?de=diarista')}
+      <p class="mudo pequeno">Dúvidas sobre repasse, regiões ou cancelamento: <a href="#/perguntas?para=profissional">perguntas frequentes</a>.</p>`,
     ligar(raiz) {
       const agir = async (fn) => { e.erro = ''; e.okPrecos = ''; e.okAvaliacao = ''; e.okPreferencias = ''; e.ok = ''; try { await fn(); } catch (falha) { e.erro = falha.message; } ctx.redesenhar(); };
       ligarAvaliacoes(raiz, (p) => agir(async () => { await ctx.casos.avaliarCliente({ ...p, diaristaId: id }); e.okAvaliacao = 'Avaliação enviada.'; }));

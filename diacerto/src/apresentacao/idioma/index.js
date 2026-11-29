@@ -5,7 +5,7 @@ import { traduzir } from './ingles.js';
 export const IDIOMAS = { pt: 'Português', en: 'English' };
 const CHAVE = 'diacerto-idioma';
 // telas da profissional e da operação ficam em português
-export const ROTAS_SO_EM_PORTUGUES = new Set(['diarista', 'operacao', 'informe']);
+export const ROTAS_SO_EM_PORTUGUES = new Set(['diarista', 'operacao', 'informe', 'perguntas']);
 const IGNORAR = 'textarea, script, style, .balao, [data-sem-traducao]';
 
 export function idiomaSalvo() {

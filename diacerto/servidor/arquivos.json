@@ -2,6 +2,7 @@
   "entrada": "src/apresentacao/api/funcao.js",
   "arquivos": [
     "src/aplicacao/acessos.js",
+    "src/aplicacao/ajuda.js",
     "src/aplicacao/auditoria.js",
     "src/aplicacao/avaliacoes.js",
     "src/aplicacao/cadastro.js",
@@ -22,6 +23,7 @@
     "src/apresentacao/api/servidor.js",
     "src/dominio/acesso.js",
     "src/dominio/agenda.js",
+    "src/dominio/ajuda.js",
     "src/dominio/atendimento.js",
     "src/dominio/auditoria.js",
     "src/dominio/avaliacao.js",

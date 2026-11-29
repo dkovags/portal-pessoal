@@ -1,13 +1,13 @@
 // Adaptadores das portas sobre Postgres (schema diacerto), para rodar no servidor.
 // `db` = { consultar(sql, params) -> linhas, executar(sql, params) }.
 import {
-  diaristaDeLinha, linhaDeDiarista, atendimentoDeLinha, linhaDeAtendimento, pacoteDeLinha, linhaDePacote, parametroDeLinha, cupomDeLinha, linhaDeCupom, recorrenciaDeLinha, linhaDeRecorrencia, medidaDeLinha, linhaDeMedida, solicitacaoDeLinha, linhaDeSolicitacao, mensagemDeLinha, linhaDeMensagem,
+  diaristaDeLinha, linhaDeDiarista, atendimentoDeLinha, linhaDeAtendimento, pacoteDeLinha, linhaDePacote, parametroDeLinha, cupomDeLinha, linhaDeCupom, recorrenciaDeLinha, linhaDeRecorrencia, medidaDeLinha, linhaDeMedida, solicitacaoDeLinha, linhaDeSolicitacao, mensagemDeLinha, respostaDeAjudaDeLinha, linhaDeRespostaDeAjuda, duvidaDeLinha, linhaDeDuvida, linhaDeMensagem,
   candidaturaDeLinha, linhaDeCandidatura, ocorrenciaDeLinha, linhaDeOcorrencia, chaveDia,
 } from '../mapeamento-sql.js';
 
 const linhaDeCliente = (c) => ({ id: c.id, nome: c.nome, endereco: c.endereco, regiao: c.regiao, celular: c.celular ?? null, imovel: c.imovel ?? null });
 
-const TABELAS = new Set(['diaristas', 'atendimentos', 'pacotes', 'candidaturas', 'ocorrencias', 'disponibilidade', 'eventos', 'clientes', 'perfis', 'cupons', 'recorrencias', 'medidas', 'solicitacoes_titular', 'mensagens']);
+const TABELAS = new Set(['diaristas', 'atendimentos', 'pacotes', 'candidaturas', 'ocorrencias', 'disponibilidade', 'eventos', 'clientes', 'perfis', 'cupons', 'recorrencias', 'medidas', 'solicitacoes_titular', 'mensagens', 'respostas_ajuda', 'duvidas']);
 const coluna = (c) => { if (!/^[a-z_]+$/.test(c)) throw new Error(`coluna inválida: ${c}`); return c; };
 
 function gravar(db, tabela, linha, chave = 'id') {
@@ -134,6 +134,15 @@ export function criarRepositoriosPostgres(db, relogio) {
         return (await db.consultar('select * from diacerto.medidas where pessoa_tipo = $1 and pessoa_id = $2', [tipo, id])).map(medidaDeLinha);
       },
       async salvar(m) { await gravar(db, 'medidas', linhaDeMedida(m)); },
+    },
+    respostasDeAjuda: {
+      async listar() { return (await db.consultar('select * from diacerto.respostas_ajuda')).map(respostaDeAjudaDeLinha); },
+      async obter(id) { const [l] = await db.consultar('select * from diacerto.respostas_ajuda where id = $1', [id]); return l ? respostaDeAjudaDeLinha(l) : null; },
+      async salvar(r) { await gravar(db, 'respostas_ajuda', linhaDeRespostaDeAjuda(r)); },
+    },
+    duvidas: {
+      async listar() { return (await db.consultar('select * from diacerto.duvidas')).map(duvidaDeLinha); },
+      async salvar(d) { await gravar(db, 'duvidas', linhaDeDuvida(d)); },
     },
     mensagens: {
       async doAtendimento(id) { return (await db.consultar('select * from diacerto.mensagens where atendimento_id = $1', [id])).map(mensagemDeLinha); },

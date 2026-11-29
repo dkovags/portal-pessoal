@@ -391,3 +391,66 @@ create table diacerto.mensagens (
   lida_em timestamptz
 );
 create index mensagens_atendimento_idx on diacerto.mensagens (atendimento_id, enviada_em);
+
+-- Base de respostas das perguntas frequentes: a página mostra só as aprovadas; toda edição volta a rascunho.
+create table diacerto.respostas_ajuda (
+  id text primary key,
+  categoria text not null check (categoria in ('como_funciona', 'preco', 'pagamento', 'cancelamento', 'pacote', 'regioes', 'seguranca', 'profissionais', 'dados', 'avaliacoes', 'outro')),
+  publico text not null default 'todos' check (publico in ('todos', 'cliente', 'profissional')),
+  pergunta text not null check (length(pergunta) between 5 and 200),
+  variacoes text[] not null default '{}',
+  resposta text not null check (length(resposta) between 20 and 2000),
+  fonte text not null check (length(fonte) between 1 and 200),
+  ordem integer not null default 100,
+  situacao text not null default 'rascunho' check (situacao in ('rascunho', 'aprovada', 'aposentada')),
+  versao integer not null default 1 check (versao >= 1),
+  criada_em timestamptz not null default now(),
+  atualizada_em timestamptz not null default now(),
+  atualizada_por text not null,
+  aprovada_em timestamptz,
+  aprovada_por text,
+  constraint respostas_ajuda_aprovacao_check check ((situacao = 'aprovada') = (aprovada_em is not null))
+);
+
+-- Dúvidas recebidas pela operação fora do sistema, sem identificar quem perguntou (contatos ocultados).
+create table diacerto.duvidas (
+  id text primary key,
+  recebida_em timestamptz not null,
+  canal text not null check (canal in ('whatsapp', 'app', 'email', 'telefone', 'outro')),
+  perfil text not null check (perfil in ('cliente', 'profissional', 'visitante')),
+  categoria text not null check (categoria in ('como_funciona', 'preco', 'pagamento', 'cancelamento', 'pacote', 'regioes', 'seguranca', 'profissionais', 'dados', 'avaliacoes', 'outro')),
+  pergunta text not null check (length(pergunta) between 5 and 500),
+  resposta text not null default '' check (length(resposta) <= 1000),
+  contato_oculto boolean not null default false,
+  minutos integer not null default 0 check (minutos between 0 and 600),
+  resposta_id text references diacerto.respostas_ajuda(id),
+  atendente text not null,
+  registrada_em timestamptz not null default now()
+);
+create index duvidas_recebida_idx on diacerto.duvidas (recebida_em);
+
+-- Respostas iniciais das perguntas frequentes (a revisar pela operação antes da abertura).
+insert into diacerto.respostas_ajuda (id, categoria, publico, pergunta, variacoes, resposta, fonte, ordem, situacao, versao, atualizada_por, aprovada_em, aprovada_por) values
+  ('r01', 'como_funciona', 'todos', 'O que é o DiaCerto?', array['O DiaCerto faz a limpeza?', 'Quem é a empresa?']::text[], 'O DiaCerto é uma plataforma que conecta você a profissionais autônomas de limpeza residencial, com cadastro verificado. Quem faz a limpeza é a profissional; o DiaCerto cuida da reserva, do pagamento, do repasse e do suporte.', 'Termos de uso para clientes', 10, 'aprovada', 1, 'conteúdo inicial', now(), 'conteúdo inicial (revisar)'),
+  ('r02', 'como_funciona', 'cliente', 'Como funciona uma reserva?', array['Como contrato uma diarista?', 'Como faço um pedido?']::text[], 'Você busca por data, região e duração (meia diária de 4 horas ou diária de 8 horas), escolhe a profissional, informa o imóvel e as tarefas e envia o pedido. Ela vê o pedido e aceita ou recusa. A cobrança só acontece depois do aceite, e o endereço só aparece para ela depois que aceitar.', 'Regras vigentes, seção 4', 20, 'aprovada', 1, 'conteúdo inicial', now(), 'conteúdo inicial (revisar)'),
+  ('r03', 'como_funciona', 'cliente', 'Preciso fornecer os produtos de limpeza?', array['Ela leva material?', 'E os equipamentos?']::text[], 'No pedido você escolhe quem fornece os produtos de limpeza: você ou a profissional, se ela oferecer. Equipamentos como aspirador, rodo e escada são sempre do cliente.', 'Regras vigentes, seção 4', 30, 'aprovada', 1, 'conteúdo inicial', now(), 'conteúdo inicial (revisar)'),
+  ('r04', 'como_funciona', 'cliente', 'Posso falar com a profissional antes do atendimento?', array['Como mando mensagem?', 'Posso pegar o telefone dela?']::text[], 'Sim, pela conversa do aplicativo, do pedido até 7 dias depois do atendimento. Telefones, e-mails e links de mensageiro são ocultados automaticamente, para que tudo fique registrado e protegido.', 'Regras vigentes, seção 6', 40, 'aprovada', 1, 'conteúdo inicial', now(), 'conteúdo inicial (revisar)'),
+  ('r05', 'preco', 'cliente', 'Quanto custa?', array['Como é calculado o preço?', 'Tem taxa?']::text[], 'Cada profissional define o próprio preço da diária e da meia diária. O total soma o serviço, o transporte até o seu endereço (que ela define por região) e a taxa de serviço do DiaCerto. Você vê o total antes de enviar o pedido, e não há adicional de urgência.', 'Regras vigentes, seção 3', 50, 'aprovada', 1, 'conteúdo inicial', now(), 'conteúdo inicial (revisar)'),
+  ('r06', 'pagamento', 'cliente', 'Quando sou cobrado?', array['Pago antes ou depois?', 'Como pago?']::text[], 'No atendimento avulso, a cobrança acontece só depois que a profissional aceita o pedido; pedido recusado não custa nada. No pacote, o pagamento é feito na compra. O pagamento é por Pix ou cartão.', 'Regras vigentes, seções 4 e 5', 60, 'aprovada', 1, 'conteúdo inicial', now(), 'conteúdo inicial (revisar)'),
+  ('r07', 'cancelamento', 'cliente', 'Posso cancelar uma reserva?', array['Tem multa para cancelar?', 'Como cancelo?']::text[], 'Sim. Dentro do prazo da política em vigor quando você reservou (hoje, até 24 horas antes), o cancelamento não tem custo. Depois disso, uma parte do valor da profissional fica com ela e o resto volta para você. O aplicativo mostra os valores antes de você confirmar.', 'Regras vigentes, seção 7', 70, 'aprovada', 1, 'conteúdo inicial', now(), 'conteúdo inicial (revisar)'),
+  ('r08', 'cancelamento', 'cliente', 'Posso remarcar?', array['Como mudo o dia?', 'Posso trocar o horário?']::text[], 'Sim, uma vez por atendimento, até 24 horas antes. O pedido volta para a profissional aceitar o novo dia, sem nova cobrança.', 'Regras vigentes, seção 7', 80, 'aprovada', 1, 'conteúdo inicial', now(), 'conteúdo inicial (revisar)'),
+  ('r09', 'cancelamento', 'cliente', 'E se a profissional não vier?', array['Ela faltou', 'A diarista não apareceu']::text[], 'Uma hora depois do horário marcado, registre a falta no aplicativo: você recebe o reembolso integral, e a falta fica registrada. Você também pode escolher outra profissional que esteja livre no mesmo dia; isso vira um pedido novo, que ela precisa aceitar.', 'Regras vigentes, seção 7', 90, 'aprovada', 1, 'conteúdo inicial', now(), 'conteúdo inicial (revisar)'),
+  ('r10', 'pacote', 'cliente', 'Como funciona o pacote?', array['Vale a pena o pacote?', 'Tem desconto?']::text[], 'O pacote reúne vários atendimentos com a mesma profissional e a mesma duração, com o desconto que ela oferecer. Ele é pago na compra e o preço fica travado. Você agenda dia a dia e pode encerrar quando quiser, recebendo o valor dos atendimentos não usados. Em até 7 dias da compra, sem atendimento feito, o reembolso é integral.', 'Regras vigentes, seção 5', 100, 'aprovada', 1, 'conteúdo inicial', now(), 'conteúdo inicial (revisar)'),
+  ('r11', 'pacote', 'cliente', 'Posso deixar a limpeza fixa toda semana?', array['Tem limpeza recorrente?', 'A cada 15 dias']::text[], 'Sim. Na reserva, escolha "toda semana" ou "a cada 15 dias", com a mesma profissional, dia e horário. Ela aceita a série de uma vez, e você encerra quando quiser; pedidos ainda não aceitos são cancelados sem custo.', 'Regras vigentes, seção 4', 110, 'aprovada', 1, 'conteúdo inicial', now(), 'conteúdo inicial (revisar)'),
+  ('r12', 'regioes', 'todos', 'Quais regiões o DiaCerto atende?', array['Atende no meu bairro?', 'Atende Águas Claras?']::text[], 'O piloto começa pela região central de Brasília. As regiões atendidas no momento aparecem na busca; cada profissional escolhe onde atende. Novas regiões só abrem quando houver profissionais suficientes para atender bem.', 'Regras vigentes, seção 1', 120, 'aprovada', 1, 'conteúdo inicial', now(), 'conteúdo inicial (revisar)'),
+  ('r13', 'seguranca', 'cliente', 'Como as profissionais são verificadas?', array['É seguro?', 'Vocês checam antecedentes?']::text[], 'Antes de ser aprovada, cada profissional passa por conferência de documento com foto e selfie, certidões de antecedentes da Polícia Civil do DF e da Polícia Federal, duas referências por telefone e uma conversa por vídeo ou presencial. A verificação reduz riscos, mas não os elimina.', 'Regras vigentes, seção 2', 130, 'aprovada', 1, 'conteúdo inicial', now(), 'conteúdo inicial (revisar)'),
+  ('r14', 'seguranca', 'cliente', 'E se algo quebrar ou o serviço não ficar bom?', array['Quebraram algo', 'Não gostei da limpeza']::text[], 'Depois que a profissional marca a conclusão, você tem 24 horas para confirmar ou contar o que deu errado; o repasse dela fica retido até a operação decidir, ouvindo as duas partes. Você também pode usar "Preciso de ajuda". Danos materiais são reembolsados até o limite da Política de Reembolso em vigor. O DiaCerto só anuncia seguro quando houver apólice contratada.', 'Regras vigentes, seções 6 e 9; Política de Reembolso', 140, 'aprovada', 1, 'conteúdo inicial', now(), 'conteúdo inicial (revisar)'),
+  ('r15', 'seguranca', 'todos', 'O que faço numa emergência?', array['Estou em risco', 'Aconteceu um acidente']::text[], 'Se houver risco agora, ligue 190 (Polícia) ou 192 (SAMU). Depois, registre em "Preciso de ajuda": casos de assédio, risco ou acidente avisam a operação na hora, e uma pessoa fica responsável pelo caso.', 'Regras vigentes, seção 9', 150, 'aprovada', 1, 'conteúdo inicial', now(), 'conteúdo inicial (revisar)'),
+  ('r16', 'avaliacoes', 'todos', 'Como funcionam as avaliações?', array['Posso avaliar a profissional?', 'Quem vê a minha avaliação?']::text[], 'Cliente e profissional podem se avaliar em até 30 dias depois do atendimento concluído, uma vez cada. A avaliação do cliente aparece no perfil da profissional sem identificar quem avaliou; a da profissional sobre o cliente é interna.', 'Regras vigentes, seção 9', 160, 'aprovada', 1, 'conteúdo inicial', now(), 'conteúdo inicial (revisar)'),
+  ('r17', 'profissionais', 'profissional', 'Como me cadastro para trabalhar?', array['Quero ser diarista no DiaCerto', 'Quais documentos preciso?']::text[], 'Use "Quero trabalhar com o DiaCerto" e deixe nome, WhatsApp e região. A operação entra em contato e faz o cadastro com você: dados, serviços, preços, agenda, verificação (documento com foto, certidões e referências) e revisão. A aprovação depende de todos os itens conferidos e do aceite do código de conduta e dos termos.', 'Regras vigentes, seção 2', 170, 'aprovada', 1, 'conteúdo inicial', now(), 'conteúdo inicial (revisar)'),
+  ('r18', 'profissionais', 'profissional', 'Quanto eu recebo e quando?', array['Qual a comissão?', 'Quando cai o pagamento?']::text[], 'Você define o seu preço, acima do piso em vigor. A comissão do DiaCerto incide só sobre o serviço; o transporte é todo seu e pode ser diferente por região. O valor é liberado 24 horas depois da conclusão, se o cliente não contestar. O seu painel mostra o valor líquido de cada pedido antes de aceitar.', 'Termos de uso para profissionais; Regras vigentes, seções 3 e 6', 180, 'aprovada', 1, 'conteúdo inicial', now(), 'conteúdo inicial (revisar)'),
+  ('r19', 'profissionais', 'profissional', 'Posso escolher regiões, horários e clientes?', array['Sou obrigada a aceitar?', 'Posso tirar folga?']::text[], 'Sim. Você escolhe as regiões que atende (até 3 como preferenciais, que aparecem primeiro na busca), os horários, as folgas e pode pausar o perfil por até 120 dias. Pode recusar pedidos sem afetar a sua avaliação e bloquear um cliente sem justificar.', 'Regras vigentes, seções 1, 8 e 9', 190, 'aprovada', 1, 'conteúdo inicial', now(), 'conteúdo inicial (revisar)'),
+  ('r20', 'profissionais', 'profissional', 'E se o cliente cancelar em cima da hora ou não abrir a porta?', array['Cliente não estava em casa', 'Cancelaram no dia']::text[], 'Se o cliente cancelar depois do prazo da política, uma parte do seu valor fica com você. Se ninguém abrir a porta, espere meia hora depois do horário e registre a ausência no aplicativo: você recebe a parte prevista na política de cancelamento.', 'Regras vigentes, seção 7', 200, 'aprovada', 1, 'conteúdo inicial', now(), 'conteúdo inicial (revisar)'),
+  ('r21', 'dados', 'todos', 'Como o DiaCerto trata os meus dados?', array['Posso apagar a minha conta?', 'Quem vê o meu endereço?']::text[], 'O endereço só aparece para a profissional que aceitou o pedido, até o fim do dia do atendimento. Em "Meus dados" você baixa tudo o que guardamos sobre você, corrige o cadastro e faz pedidos de exclusão ou informação, respondidos em até 15 dias.', 'Política de privacidade; Regras vigentes, seção 12', 210, 'aprovada', 1, 'conteúdo inicial', now(), 'conteúdo inicial (revisar)')
+on conflict (id) do nothing;
+
