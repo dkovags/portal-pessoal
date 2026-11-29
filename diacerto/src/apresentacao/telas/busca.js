@@ -2,14 +2,13 @@ import { html } from '../html.js';
 import { cabecalho, avatar, CORES } from '../componentes.js';
 import { moeda, nota, dataCurta } from '../formatos.js';
 import { chaveDia } from '../../aplicacao/datas.js';
-import { TAREFAS_CATALOGO, ORDENS_DA_BUSCA, NOTAS_MINIMAS } from '../../dominio/index.js';
+import { TAREFAS_CATALOGO, ORDENS_DA_BUSCA, NOTAS_MINIMAS, REGIOES_PILOTO } from '../../dominio/index.js';
 
-const REGIOES = ['Asa Norte', 'Asa Sul', 'Noroeste', 'Sudoeste', 'Lago Norte'];
 const DURACOES = [['todas', 'Todas'], ['meiaDiaria', '4 horas'], ['diaria', '8 horas']];
 
 export async function telaBusca(ctx, rota) {
   const q = rota.query;
-  const regiao = q.regiao ?? 'Asa Norte';
+  const regiao = q.regiao ?? REGIOES_PILOTO[0];
   const duracao = q.duracao ?? 'todas';
   const data = q.data ?? '';
   // RF20: filtros extras (tarefas, preço, nota, produtos) e ordem
@@ -32,7 +31,7 @@ export async function telaBusca(ctx, rota) {
             ${dias.map((d) => html`<option value="${d}" ${d === data ? html`selected` : ''}>${dataCurta(d)}</option>`)}
           </select></label>
         <label>Região
-          <select name="regiao">${REGIOES.map((r) => html`<option ${r === regiao ? html`selected` : ''}>${r}</option>`)}</select></label>
+          <select name="regiao">${REGIOES_PILOTO.map((r) => html`<option ${r === regiao ? html`selected` : ''}>${r}</option>`)}</select></label>
       </form>
       <nav class="chips" aria-label="Duração">
         ${DURACOES.map(([id, rotulo]) => html`<a class="chip ${id === duracao ? html`ativo` : ''}" href="${montar({ duracao: id })}">${rotulo}</a>`)}
@@ -51,7 +50,7 @@ export async function telaBusca(ctx, rota) {
         </form>
       </details>
       <label class="linha pequeno">Ordenar por<select data-ordem>${Object.entries(ORDENS_DA_BUSCA).map(([k, r]) => html`<option value="${k}" ${k === extra.ordem ? html`selected` : ''}>${r}</option>`)}</select></label>
-      <p class="mudo pequeno">${lista.length} ${lista.length === 1 ? 'profissional disponível' : 'profissionais disponíveis'}. Preço total por atendimento, já com transporte e taxa.</p>
+      <p class="mudo pequeno">${lista.length} ${lista.length === 1 ? 'profissional disponível' : 'profissionais disponíveis'}. Preço total por atendimento, já com o transporte até o seu endereço e a taxa.</p>
       <section class="pilha">
         ${lista.length === 0 ? html`<p class="cartao mudo">Ninguém disponível com esses filtros. Tente outro dia, outra região ou menos filtros.</p>` : ''}
         ${lista.map((p) => html`

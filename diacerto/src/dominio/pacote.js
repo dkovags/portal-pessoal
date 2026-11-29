@@ -1,5 +1,5 @@
 import { RegraDeNegocioViolada } from './erros.js';
-import { calcularAtendimento } from './precificacao.js';
+import { calcularAtendimento, transporteParaRegiao } from './precificacao.js';
 import { PARAMETROS_PADRAO } from './parametros.js';
 
 // Pacote (RF11): compra explícita e paga de uma vez. O preço de cada atendimento fica travado
@@ -9,12 +9,12 @@ import { PARAMETROS_PADRAO } from './parametros.js';
 export const PRAZO_DESISTENCIA_DIAS = 7; // CDC, art. 49
 
 /**
- * @param {{id:string, clienteId:string, diaristaId:string, duracao:'diaria'|'meiaDiaria', precos:any, metodo:string, agora:Date}} d
+ * @param {{id:string, clienteId:string, diaristaId:string, duracao:'diaria'|'meiaDiaria', precos:any, regiao?:string, metodo:string, agora:Date}} d
  */
 export function novoPacote(d, parametros = PARAMETROS_PADRAO) {
   const servico = d.precos[d.duracao];
   if (!servico) throw new RegraDeNegocioViolada('DURACAO', 'Duração inválida para o pacote.');
-  const unitario = calcularAtendimento({ servico, transporte: d.precos.transporte, modalidade: 'pacote', descontoPacote: d.precos.descontoPacote }, parametros);
+  const unitario = calcularAtendimento({ servico, transporte: transporteParaRegiao(d.precos, d.regiao), modalidade: 'pacote', descontoPacote: d.precos.descontoPacote }, parametros);
   const validade = new Date(d.agora);
   validade.setMonth(validade.getMonth() + parametros.pacote.validadeMeses);
   return {

@@ -8,7 +8,7 @@ export function diaristaDeLinha(l) {
   return {
     id: l.id, nome: l.nome, iniciais: l.iniciais, anosExperiencia: l.anos_experiencia,
     regioes: l.regioes ?? [], tarefas: l.tarefas ?? [], naoFaz: l.nao_faz ?? '',
-    precos: { diaria: l.diaria, meiaDiaria: l.meia_diaria, transporte: l.transporte, descontoPacote: Number(l.desconto_pacote) },
+    precos: { diaria: l.diaria, meiaDiaria: l.meia_diaria, transporte: l.transporte, transportePorRegiao: l.transporte_por_regiao ?? {}, descontoPacote: Number(l.desconto_pacote) },
     disponibilidade: Object.fromEntries((l.disponibilidade ?? []).map((x) => [x.data, { inicio: x.hora_inicio, fim: x.hora_fim }])),
     verificacao: l.verificacao_data ? { data: l.verificacao_data, resultado: l.verificacao_resultado } : null,
     avaliacoes: (l.avaliacoes ?? []).map((a) => ({ nota: Number(a.nota), texto: a.texto, autor: a.autor, mes: a.mes })),
@@ -21,7 +21,7 @@ export function linhaDeDiarista(d) {
   return {
     id: d.id, nome: d.nome, iniciais: d.iniciais, anos_experiencia: d.anosExperiencia,
     regioes: d.regioes, tarefas: d.tarefas, nao_faz: d.naoFaz,
-    diaria: d.precos.diaria, meia_diaria: d.precos.meiaDiaria, transporte: d.precos.transporte,
+    diaria: d.precos.diaria, meia_diaria: d.precos.meiaDiaria, transporte: d.precos.transporte, transporte_por_regiao: d.precos.transportePorRegiao ?? {},
     desconto_pacote: d.precos.descontoPacote,
     verificacao_data: d.verificacao?.data ?? null, verificacao_resultado: d.verificacao?.resultado ?? null,
     leva_materiais: Boolean(d.levaMateriais),
@@ -101,7 +101,7 @@ export const parametroDeLinha = (l) => ({
 export const candidaturaDeLinha = (l) => ({
   id: l.id, nome: l.nome, celular: l.celular, status: l.status, regioes: l.regioes ?? [], tarefas: l.tarefas ?? [],
   naoFaz: l.nao_faz ?? '', anosExperiencia: l.anos_experiencia ?? 0,
-  precos: { diaria: l.diaria, meiaDiaria: l.meia_diaria, transporte: l.transporte, descontoPacote: Number(l.desconto_pacote) },
+  precos: { diaria: l.diaria, meiaDiaria: l.meia_diaria, transporte: l.transporte, transportePorRegiao: l.transporte_por_regiao ?? {}, descontoPacote: Number(l.desconto_pacote) },
   agenda: { diasDaSemana: l.agenda_dias ?? [], inicio: l.agenda_inicio, fim: l.agenda_fim },
   verificacao: l.verificacao ?? {}, aceiteConduta: l.aceite_conduta_em ?? null,
   motivoReprovacao: l.motivo_reprovacao ?? '', diaristaId: l.diarista_id ?? null, criadaEm: new Date(l.criada_em), email: l.email ?? null,
@@ -110,7 +110,7 @@ export const candidaturaDeLinha = (l) => ({
 export const linhaDeCandidatura = (c) => ({
   id: c.id, nome: c.nome, celular: c.celular, status: c.status, regioes: c.regioes, tarefas: c.tarefas,
   nao_faz: c.naoFaz, anos_experiencia: Number(c.anosExperiencia) || 0,
-  diaria: c.precos.diaria, meia_diaria: c.precos.meiaDiaria, transporte: c.precos.transporte, desconto_pacote: c.precos.descontoPacote,
+  diaria: c.precos.diaria, meia_diaria: c.precos.meiaDiaria, transporte: c.precos.transporte, transporte_por_regiao: c.precos.transportePorRegiao ?? {}, desconto_pacote: c.precos.descontoPacote,
   agenda_dias: c.agenda.diasDaSemana, agenda_inicio: c.agenda.inicio, agenda_fim: c.agenda.fim,
   verificacao: c.verificacao, aceite_conduta_em: c.aceiteConduta, motivo_reprovacao: c.motivoReprovacao,
   diarista_id: c.diaristaId, email: c.email ?? null, ...(c.criadaEm ? { criada_em: new Date(c.criadaEm).toISOString() } : {}),

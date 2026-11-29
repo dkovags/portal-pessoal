@@ -31,7 +31,7 @@ const doAtendimento = async (dep, atendimentoId, campo, id) => {
 const REGRAS = {
   cliente: {
     buscarProfissionais: ([f = {}], perfil) => [{ ...f, clienteId: perfil.clienteId }],
-    obterPerfil: (args) => args,
+    obterPerfil: ([id, duracao], perfil) => [id, duracao, { clienteId: perfil.clienteId }], // preço com o transporte da região dele
     simularReserva: ([p = {}], perfil) => [{ ...p, clienteId: perfil.clienteId }],
     solicitarReserva: ([p = {}], perfil) => [{ ...p, clienteId: perfil.clienteId }],
     cancelarPeloCliente: ([p = {}], perfil) => [{ ...p, clienteId: perfil.clienteId }],
@@ -109,7 +109,7 @@ const REGRAS = {
     responderSerie: ([p = {}], perfil) => [{ ...p, diaristaId: perfil.diaristaId }],
     registrarAusenciaDoCliente: ([p = {}], perfil) => [{ ...p, diaristaId: perfil.diaristaId }],
     definirDisponibilidade: ([, data, janela], perfil) => [perfil.diaristaId, data, janela],
-    obterPerfil: (args) => args,
+    obterPerfil: ([id, duracao, onde = {}]) => [id, duracao, { regiao: onde.regiao }],
     registrarAceites: aceitarComoEuMesmo,
     registrarOcorrencia: async ([p = {}], perfil, dep) => {
       await doAtendimento(dep, p.atendimentoId, 'diaristaId', perfil.diaristaId);

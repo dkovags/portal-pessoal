@@ -1,5 +1,5 @@
 import {
-  novaCandidatura, pendenciasDaCandidatura, iniciaisDe, nomePublico, normalizarEmail, novoPerfil,
+  novaCandidatura, pendenciasDaCandidatura, normalizarTransportePorRegiao, iniciaisDe, nomePublico, normalizarEmail, novoPerfil,
   STATUS_CANDIDATURA, ITENS_VERIFICACAO, RESULTADOS, RegraDeNegocioViolada, PARAMETROS_PADRAO,
 } from '../dominio/index.js';
 import { chaveDia } from './datas.js';
@@ -59,6 +59,10 @@ export function criarCasosDeCadastro(dep) {
       const nova = { ...c, status: STATUS_CANDIDATURA.EM_CADASTRO };
       for (const campo of EDITAVEIS) if (campo in alteracoes) nova[campo] = alteracoes[campo];
       if ('celular' in alteracoes || 'nome' in alteracoes) novaCandidatura(nova); // revalida nome e celular
+      if ('precos' in alteracoes || 'regioes' in alteracoes) {
+        // transporte por região: só regiões que ela atende; valor igual ao padrão não precisa ficar guardado
+        nova.precos = { ...nova.precos, transportePorRegiao: normalizarTransportePorRegiao(nova.precos.transportePorRegiao, nova.regioes, nova.precos.transporte) };
+      }
       if ('email' in alteracoes) {
         nova.email = alteracoes.email ? normalizarEmail(alteracoes.email) : null;
         const dono = nova.email && dep.perfis ? await dep.perfis.porEmail(nova.email) : null;
@@ -100,7 +104,7 @@ export function criarCasosDeCadastro(dep) {
       const diarista = {
         id: dep.ids.novo(), nome: nomePublico(c.nome), iniciais: iniciaisDe(c.nome),
         anosExperiencia: Number(c.anosExperiencia) || 0, regioes: [...c.regioes], tarefas: [...c.tarefas],
-        naoFaz: c.naoFaz, precos: { ...c.precos }, disponibilidade,
+        naoFaz: c.naoFaz, precos: { ...c.precos, transportePorRegiao: { ...(c.precos.transportePorRegiao ?? {}) } }, disponibilidade,
         verificacao: { data: `${MESES[agora.getMonth()]}/${agora.getFullYear()}`,
           resultado: 'Documento com foto, certidões de antecedentes da Polícia Civil do DF e da Polícia Federal e duas referências confirmadas por telefone.' },
         avaliacoes: [],

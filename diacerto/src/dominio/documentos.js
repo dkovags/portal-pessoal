@@ -4,7 +4,7 @@ import { RegraDeNegocioViolada } from './erros.js';
 // e quem tem acesso aceita de novo no próximo login.
 export const DOCUMENTOS_LEGAIS = Object.freeze({
   'termos-cliente': Object.freeze({ titulo: 'Termos de uso para clientes', versao: '2026-11-27' }),
-  'termos-profissional': Object.freeze({ titulo: 'Termos de uso para profissionais', versao: '2026-11-27' }),
+  'termos-profissional': Object.freeze({ titulo: 'Termos de uso para profissionais', versao: '2026-11-29' }),
   privacidade: Object.freeze({ titulo: 'Política de privacidade', versao: '2026-11-27' }),
 });
 

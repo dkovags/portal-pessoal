@@ -9,7 +9,7 @@ const dataNumerica = (d) => new Date(d).toLocaleDateString('pt-BR');
 export async function telaComprarPacote(ctx, rota) {
   const id = rota.params[0];
   const duracao = rota.query.duracao === 'meiaDiaria' ? 'meiaDiaria' : 'diaria';
-  const p = await ctx.casos.obterPerfil(id, duracao);
+  const p = await ctx.casos.obterPerfil(id, duracao, { clienteId: ctx.sessao.clienteId ?? undefined, regiao: rota.query.regiao });
   const e = ctx.estado('pacote-' + id + duracao, { metodo: 'pix', erro: '', comprado: null });
   const primeiro = p.nome.split(' ')[0];
   const agendar = `#/reserva/${id}?duracao=${duracao}&modalidade=pacote`;

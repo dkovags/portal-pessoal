@@ -7,7 +7,7 @@ const HORAS = { diaria: 9, meiaDiaria: 4 };
 export async function telaRemarcar(ctx, rota) {
   const id = rota.params[0];
   const duracao = rota.query.duracao === 'meiaDiaria' ? 'meiaDiaria' : 'diaria';
-  const perfil = await ctx.casos.obterPerfil(rota.query.diarista, duracao);
+  const perfil = await ctx.casos.obterPerfil(rota.query.diarista, duracao, { clienteId: ctx.sessao.clienteId ?? undefined, regiao: rota.query.regiao });
   const e = ctx.estado('remarcar-' + id, { data: perfil.proximosHorarios[0]?.data ?? '', hora: null, erro: '', feito: null });
   if (e.feito) {
     return { html: html`

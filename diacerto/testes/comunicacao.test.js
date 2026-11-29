@@ -118,7 +118,7 @@ test('RF19: pedido falado sem endereço e textos em inglês', () => {
   assert.equal(reaisPorExtenso(100), '1 real');
   assert.equal(traduzir('Encontrar profissional'), 'Find a cleaner');
   assert.equal(traduzir('  Minhas diaristas '), '  My cleaners ', 'mantém os espaços em volta');
-  assert.equal(traduzir('3 profissionais disponíveis. Preço total por atendimento, já com transporte e taxa.'), '3 cleaners available. Total price per visit, including transport and fee.');
+  assert.equal(traduzir('3 profissionais disponíveis. Preço total por atendimento, já com o transporte até o seu endereço e a taxa.'), '3 cleaners available. Total price per visit, including transport to your address and fee.');
   assert.equal(traduzir('4,9 · 6 atendimentos · 12 anos'), '4.9 · 6 visits · 12 years');
   assert.equal(traduzir('sáb, 28 nov, 8h às 17h · Rosa C.'), 'Sat, Nov 28, 8:00–17:00 · Rosa C.');
   assert.equal(traduzir('Cancelamento gratuito até 24h antes. Depois disso, 50% do valor da profissional fica com ela e o restante volta para você.'),

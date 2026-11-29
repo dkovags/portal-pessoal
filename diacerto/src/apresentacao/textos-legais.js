@@ -66,7 +66,7 @@ export const TEXTOS_LEGAIS = Object.freeze({
 
   'termos-profissional': {
     titulo: 'Termos de uso para profissionais',
-    versao: '2026-11-27',
+    versao: '2026-11-29',
     aviso: AVISO,
     secoes: [
       { titulo: '1. Natureza da relação', paragrafos: [
@@ -83,7 +83,7 @@ export const TEXTOS_LEGAIS = Object.freeze({
         'Você pode recusar qualquer tarefa insegura ou fora do combinado, como trabalho em altura.',
       ] },
       { titulo: '4. Preços, comissão e repasse', paragrafos: [
-        'O DiaCerto fica com uma comissão sobre o valor do serviço, com percentuais diferentes para atendimento avulso e para pacote. Os percentuais em vigor aparecem no seu painel, e cada atendimento guarda os valores da época em que foi contratado. O transporte é todo seu.',
+        'O DiaCerto fica com uma comissão sobre o valor do serviço, com percentuais diferentes para atendimento avulso e para pacote. Os percentuais em vigor aparecem no seu painel, e cada atendimento guarda os valores da época em que foi contratado. O transporte é todo seu, e você pode definir um valor diferente para cada região que atende.',
         'O repasse é feito por [PROVEDOR DE PAGAMENTO] depois do atendimento concluído, nos prazos do provedor.',
       ] },
       { titulo: '5. Cancelamentos e faltas', paragrafos: [

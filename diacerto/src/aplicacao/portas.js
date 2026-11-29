@@ -6,7 +6,7 @@
  * @property {string} id @property {string} nome @property {string} iniciais
  * @property {string[]} regioes @property {string[]} tarefas @property {string} naoFaz
  * @property {number} anosExperiencia
- * @property {{diaria:number, meiaDiaria:number, transporte:number, descontoPacote:number}} precos
+ * @property {{diaria:number, meiaDiaria:number, transporte:number, transportePorRegiao?:Record<string, number>, descontoPacote:number}} precos
  * @property {Record<string,{inicio:number, fim:number}>} disponibilidade dias avulsos abertos, chave = data AAAA-MM-DD
  * @property {Record<number,{inicio:number, fim:number}>} [agendaSemanal] RF09: 0 = domingo
  * @property {string[]} [folgas] RF09 @property {string|null} [pausadoAte] RF09
@@ -110,7 +110,7 @@
  * @property {string} id @property {string} nome @property {string} celular
  * @property {'contato'|'em_cadastro'|'aprovada'|'reprovada'} status
  * @property {string[]} regioes @property {string[]} tarefas @property {string} naoFaz @property {number} anosExperiencia
- * @property {{diaria:number, meiaDiaria:number, transporte:number, descontoPacote:number}} precos
+ * @property {{diaria:number, meiaDiaria:number, transporte:number, transportePorRegiao?:Record<string, number>, descontoPacote:number}} precos
  * @property {{diasDaSemana:number[], inicio:number, fim:number}} agenda
  * @property {Record<string,{resultado:string, data:string|null}>} verificacao só resultado e data, nunca cópias
  * @property {string|null} aceiteConduta @property {string} motivoReprovacao @property {string|null} diaristaId

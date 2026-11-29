@@ -28,7 +28,6 @@ export const TAREFAS_CATALOGO = Object.freeze([
   'Organização de armários', 'Limpeza de manutenção',
 ]);
 
-export const REGIOES_PILOTO = Object.freeze(['Asa Norte', 'Asa Sul', 'Noroeste', 'Sudoeste', 'Lago Norte', 'Lago Sul']);
 
 /** @param {{id:string, nome:string, celular:string, regiao?:string, origem?:string}} dados */
 export function novaCandidatura(dados) {
@@ -39,7 +38,7 @@ export function novaCandidatura(dados) {
   return {
     id: dados.id, nome, celular, status: STATUS_CANDIDATURA.CONTATO,
     regioes: dados.regiao ? [dados.regiao] : [], tarefas: [], naoFaz: '', anosExperiencia: 0,
-    precos: { diaria: 0, meiaDiaria: 0, transporte: 0, descontoPacote: 0 },
+    precos: { diaria: 0, meiaDiaria: 0, transporte: 0, transportePorRegiao: {}, descontoPacote: 0 },
     agenda: { diasDaSemana: [], inicio: 8, fim: 17 },
     verificacao: Object.fromEntries(ITENS_VERIFICACAO.map((i) => [i.id, { resultado: 'pendente', data: null }])),
     aceiteConduta: null, motivoReprovacao: '', diaristaId: null, email: null,
