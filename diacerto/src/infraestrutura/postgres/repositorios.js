@@ -1,13 +1,13 @@
 // Adaptadores das portas sobre Postgres (schema diacerto), para rodar no servidor.
 // `db` = { consultar(sql, params) -> linhas, executar(sql, params) }.
 import {
-  diaristaDeLinha, linhaDeDiarista, atendimentoDeLinha, linhaDeAtendimento, pacoteDeLinha, linhaDePacote, parametroDeLinha, cupomDeLinha, linhaDeCupom,
+  diaristaDeLinha, linhaDeDiarista, atendimentoDeLinha, linhaDeAtendimento, pacoteDeLinha, linhaDePacote, parametroDeLinha, cupomDeLinha, linhaDeCupom, recorrenciaDeLinha, linhaDeRecorrencia,
   candidaturaDeLinha, linhaDeCandidatura, ocorrenciaDeLinha, linhaDeOcorrencia, chaveDia,
 } from '../mapeamento-sql.js';
 
 const linhaDeCliente = (c) => ({ id: c.id, nome: c.nome, endereco: c.endereco, regiao: c.regiao, celular: c.celular ?? null, imovel: c.imovel ?? null });
 
-const TABELAS = new Set(['diaristas', 'atendimentos', 'pacotes', 'candidaturas', 'ocorrencias', 'disponibilidade', 'eventos', 'clientes', 'perfis', 'cupons']);
+const TABELAS = new Set(['diaristas', 'atendimentos', 'pacotes', 'candidaturas', 'ocorrencias', 'disponibilidade', 'eventos', 'clientes', 'perfis', 'cupons', 'recorrencias']);
 const coluna = (c) => { if (!/^[a-z_]+$/.test(c)) throw new Error(`coluna inválida: ${c}`); return c; };
 
 function gravar(db, tabela, linha, chave = 'id') {
@@ -120,6 +120,12 @@ export function criarRepositoriosPostgres(db, relogio) {
       },
       async listar() { return (await db.consultar('select * from diacerto.cupons')).map(cupomDeLinha); },
       async salvar(c) { await gravar(db, 'cupons', linhaDeCupom(c), 'codigo'); },
+    },
+    recorrencias: {
+      async obter(id) { const [l] = await db.consultar('select * from diacerto.recorrencias where id = $1', [id]); return l ? recorrenciaDeLinha(l) : null; },
+      async listarPorCliente(id) { return (await db.consultar('select * from diacerto.recorrencias where cliente_id = $1', [id])).map(recorrenciaDeLinha); },
+      async listarAtivas() { return (await db.consultar('select * from diacerto.recorrencias where ativa')).map(recorrenciaDeLinha); },
+      async salvar(r) { await gravar(db, 'recorrencias', linhaDeRecorrencia(r)); },
     },
     interesses: {
       async listarPorDiarista(id) {

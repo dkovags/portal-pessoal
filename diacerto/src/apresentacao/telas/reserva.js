@@ -1,7 +1,7 @@
 import { html } from '../html.js';
 import { cabecalho, erro } from '../componentes.js';
 import { moeda, dataCurta, dataLonga, horario, percentual } from '../formatos.js';
-import { TIPOS_IMOVEL, MATERIAIS, LIMITE_INSTRUCOES } from '../../dominio/index.js';
+import { TIPOS_IMOVEL, MATERIAIS, LIMITE_INSTRUCOES, FREQUENCIAS } from '../../dominio/index.js';
 
 const HORAS = { diaria: 9, meiaDiaria: 4 }; // diária: 8h de serviço + 1h de intervalo
 
@@ -17,7 +17,7 @@ export async function telaReserva(ctx, rota) {
     cupom: sugerido, cupomDigitado: sugerido, metodo: 'pix', observacoes: '', erro: '', enviado: null,
     // RF02: imóvel do último pedido e, por padrão, tudo o que a profissional faz
     imovel: { ...(dados.imovel ?? { tipo: 'apartamento', quartos: 1, banheiros: 1, animais: '' }) },
-    tarefas: [...perfil.tarefas], materiais: 'cliente', instrucoes: '',
+    tarefas: [...perfil.tarefas], materiais: 'cliente', instrucoes: '', repetir: 'nao', serie: null,
   });
 
   if (e.enviado) {
@@ -26,6 +26,7 @@ export async function telaReserva(ctx, rota) {
       <section class="cartao pilha-curta">
         <strong>${perfil.nome} · ${dataLonga(e.enviado.inicio)}</strong>
         <span class="mudo pequeno">${horario(e.enviado.horaInicio, e.enviado.horaFim)} · ${moeda(e.enviado.valores.totalCliente)}</span>
+        ${e.serie ? html`<span class="pequeno">${e.serie.frequencia}: ${e.serie.gerados} ${e.serie.gerados === 1 ? 'pedido enviado' : 'pedidos enviados'} para as próximas semanas.${e.serie.pulos.length ? ` Não deu para marcar: ${e.serie.pulos.map((p) => `${p.data.split('-').reverse().slice(0, 2).join('/')} (${p.motivo})`).join('; ')}` : ''}</span>` : ''}
         <span class="mudo pequeno">${e.enviado.tarefas.join(', ')} · ${e.enviado.materiais === 'profissional' ? 'ela leva os produtos' : 'produtos e equipamentos seus'}</span>
         <span class="destaque pequeno">${e.enviado.modalidade === 'pacote'
           ? 'Aguardando a profissional aceitar. Saiu do saldo do seu pacote, sem cobrança nova.'
@@ -127,6 +128,11 @@ export async function telaReserva(ctx, rota) {
           ${[['pix', 'Pix'], ['cartao', 'Cartão de crédito']].map(([m, r]) => html`<button type="button" class="opcao centro ${e.metodo === m ? html`ativa` : ''}" data-metodo="${m}" aria-pressed="${e.metodo === m}">${r}</button>`)}
         </div>
       </section>`}
+      <section class="pilha-curta">
+        <h2 class="subtitulo">Repetir</h2>
+        <div class="grade2">${[['nao', 'Só esta vez'], ...Object.entries(FREQUENCIAS)].map(([k, r]) => html`<button type="button" class="opcao centro ${e.repetir === k ? html`ativa` : ''}" data-repetir="${k}" aria-pressed="${e.repetir === k}">${r}</button>`)}</div>
+        ${e.repetir !== 'nao' ? html`<span class="mudo mini">Mesmo dia da semana e horário. Os pedidos das próximas 4 semanas já saem agora e os seguintes vão sendo criados; cada um é cobrado só depois do aceite. Você encerra a série quando quiser em "Minhas diaristas".</span>` : ''}
+      </section>
       <section class="cartao suave pilha-curta">
         <strong class="pequeno">Antes de confirmar</strong>
         <span class="mudo mini">${textoCancelamento} Dá para remarcar uma vez, até 24h antes.</span>
@@ -150,15 +156,22 @@ export async function telaReserva(ctx, rota) {
       raiz.querySelector('[data-cupom]')?.addEventListener('input', (ev) => { e.cupomDigitado = ev.target.value; });
       raiz.querySelector('[data-aplicar]')?.addEventListener('click', () => { e.cupom = e.cupomDigitado.trim(); ctx.redesenhar(); });
       raiz.querySelectorAll('[data-usar-cupom]').forEach((b) => b.addEventListener('click', () => { e.cupom = e.cupomDigitado = b.dataset.usarCupom; ctx.redesenhar(); }));
+      raiz.querySelectorAll('[data-repetir]').forEach((b) => b.addEventListener('click', () => { e.repetir = b.dataset.repetir; ctx.redesenhar(); }));
       raiz.querySelectorAll('[data-metodo]').forEach((b) => b.addEventListener('click', () => { e.metodo = b.dataset.metodo; ctx.redesenhar(); }));
       raiz.querySelector('[data-enviar]').addEventListener('click', async () => {
         try {
           e.erro = '';
-          e.enviado = await ctx.casos.solicitarReserva({
+          const pedido = {
             clienteId: ctx.sessao.clienteId, diaristaId: id, data: e.data, horaInicio: e.hora, duracao,
             modalidade: sim.modalidade, metodo: e.metodo, observacoes: e.observacoes, codigoCupom: pelo ? undefined : (e.cupom || undefined),
             imovel: { ...e.imovel }, tarefas: e.tarefas, materiais: perfil.levaMateriais ? e.materiais : 'cliente', instrucoes: e.instrucoes,
-          });
+          };
+          if (e.repetir === 'nao') e.enviado = await ctx.casos.solicitarReserva(pedido);
+          else {
+            const r = await ctx.casos.criarRecorrencia({ ...pedido, frequencia: e.repetir });
+            e.enviado = r.primeiro;
+            e.serie = { gerados: r.gerados.length + 1, pulos: r.recorrencia.pulos, frequencia: FREQUENCIAS[e.repetir] };
+          }
         } catch (falha) { e.erro = falha.message; }
         ctx.redesenhar();
       });

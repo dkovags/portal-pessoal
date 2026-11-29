@@ -1,7 +1,7 @@
 import { html } from '../html.js';
 import { avatar, CORES, icone } from '../componentes.js';
 import { dataLonga, dataCurta, horario, moeda, quando } from '../formatos.js';
-import { TIPOS_OCORRENCIA, LIMITE_INSTRUCOES } from '../../dominio/index.js';
+import { TIPOS_OCORRENCIA, LIMITE_INSTRUCOES, FREQUENCIAS, DIAS_DA_SEMANA } from '../../dominio/index.js';
 import { chaveDia } from '../../aplicacao/datas.js';
 
 const MOTIVOS_CONTESTACAO = ['qualidade', 'dano', 'atraso', 'seguranca', 'outro'];
@@ -11,6 +11,7 @@ export async function telaMinhas(ctx) {
   const lista = await ctx.casos.minhasDiaristas(ctx.sessao.clienteId);
   const e = ctx.estado('minhas', { cancelar: null, previa: null, erro: '', ok: '', notaBaixa: null, contestar: null });
   const cupons = await ctx.casos.meusCupons({ clienteId: ctx.sessao.clienteId });
+  const series = await ctx.casos.minhasRecorrencias({ clienteId: ctx.sessao.clienteId });
   const pendentes = await ctx.casos.pendentesDeAvaliacao({ clienteId: ctx.sessao.clienteId });
   const confirmar = await ctx.casos.conclusoesParaConfirmar({ clienteId: ctx.sessao.clienteId });
   const substituir = await ctx.casos.substituicoesPendentes({ clienteId: ctx.sessao.clienteId });
@@ -108,6 +109,15 @@ export async function telaMinhas(ctx) {
             : html`<a class="btn contorno" href="#/busca">Ver outras profissionais</a>`}
         </div>`)}
     </section>
+    ${series.length ? html`<h2 class="subtitulo">Agendamentos recorrentes</h2>
+      ${series.map((r) => html`<section class="cartao pilha-curta">
+        <div class="entre"><strong>${r.diaristaNome}</strong><span class="etiqueta">${FREQUENCIAS[r.frequencia]}</span></div>
+        <span class="mudo pequeno">${DIAS_DA_SEMANA[r.diaDaSemana]}, ${horario(r.horaInicio, r.horaInicio + (r.duracao === 'diaria' ? 9 : 4))}</span>
+        ${r.proximos.length ? html`<span class="mini mudo">Próximos: ${r.proximos.map((p) => `${dataCurta(p.inicio)}${p.status === 'solicitado' ? ' (aguardando aceite)' : ''}`).join(', ')}</span>` : ''}
+        ${r.pulos.length ? html`<span class="mini mudo">Não marcados: ${r.pulos.slice(-3).map((p) => `${p.data.split('-').reverse().slice(0, 2).join('/')} (${p.motivo})`).join('; ')}</span>` : ''}
+        <button type="button" class="link-forte" data-encerrar-serie="${r.id}">Encerrar série</button>
+        <span class="mudo mini">Pedidos ainda não aceitos são cancelados sem custo; os aceitos continuam.</span>
+      </section>`)}` : ''}
     <section class="cartao aviso">${icone.cupom}<div class="pilha-curta"><p><strong>Indique o DiaCerto.</strong> Quem você indicar ganha ${moeda(cupons.recompensa)} no primeiro atendimento. Quando esse atendimento for concluído, você ganha um cupom de ${moeda(cupons.recompensa)}.</p>
       ${cupons.indicacao ? html`<p class="pequeno">Seu código: <strong>${cupons.indicacao.codigo}</strong></p>` : html`<button type="button" class="btn contorno" data-indicar>Ver meu código</button>`}
       ${cupons.usaveis.length ? html`<p class="mini mudo">Cupons para usar: ${cupons.usaveis.map((c) => `${c.codigo} (${moeda(c.valor)})`).join(', ')}.</p>` : ''}</div></section>
@@ -133,6 +143,10 @@ export async function telaMinhas(ctx) {
     })));
     raiz.querySelectorAll('[data-dispensar]').forEach((b) => b.addEventListener('click', () => agir(() =>
       ctx.casos.recusarSubstituicao({ atendimentoId: b.dataset.dispensar, clienteId: ctx.sessao.clienteId }))));
+    raiz.querySelectorAll('[data-encerrar-serie]').forEach((b) => b.addEventListener('click', () => agir(async () => {
+      const r = await ctx.casos.encerrarRecorrencia({ recorrenciaId: b.dataset.encerrarSerie, clienteId: ctx.sessao.clienteId });
+      e.ok = `Série encerrada.${r.cancelados ? ` ${r.cancelados} pedido(s) não aceito(s) cancelado(s).` : ''}`;
+    })));
     raiz.querySelector('[data-indicar]')?.addEventListener('click', () => agir(() => ctx.casos.minhaIndicacao({ clienteId: ctx.sessao.clienteId })));
     raiz.querySelectorAll('[data-avisar]').forEach((b) => b.addEventListener('click', () => agir(async () => {
       await ctx.casos.avisarQuandoAbrir({ clienteId: ctx.sessao.clienteId, diaristaId: b.dataset.avisar }); e.ok = 'Combinado: avisamos quando ela abrir horários.';

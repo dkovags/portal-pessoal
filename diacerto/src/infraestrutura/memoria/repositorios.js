@@ -149,3 +149,14 @@ export function repositorioAvaliacoesEmMemoria(diaristas) {
     },
   };
 }
+
+/** Séries de atendimento recorrente (RF08). @returns {import('../../aplicacao/portas.js').RepositorioRecorrencias} */
+export function repositorioRecorrenciasEmMemoria(iniciais = []) {
+  const dados = new Map(iniciais.map((r) => [r.id, clonar(r)]));
+  return {
+    async obter(id) { return dados.has(id) ? clonar(dados.get(id)) : null; },
+    async listarPorCliente(id) { return [...dados.values()].filter((r) => r.clienteId === id).map(clonar); },
+    async listarAtivas() { return [...dados.values()].filter((r) => r.ativa).map(clonar); },
+    async salvar(r) { dados.set(r.id, clonar(r)); },
+  };
+}

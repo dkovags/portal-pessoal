@@ -26,7 +26,9 @@ export function gerarDadosFicticios(hoje) {
       naoFaz: 'Janelas externas, áreas em altura, limpeza pós-obra.',
       precos: { diaria: reais(200), meiaDiaria: reais(110), transporte: reais(20), descontoPacote: 0.10 },
       levaMateriais: true,
-      disponibilidade: agenda(hoje, [1, 2, 3, 4], 8, 17),
+      // RF09: a Marlene usa a semana padrão (segunda a quinta, 8h às 17h); as outras abrem dia a dia
+      disponibilidade: {}, agendaSemanal: { 1: { inicio: 8, fim: 17 }, 2: { inicio: 8, fim: 17 }, 3: { inicio: 8, fim: 17 }, 4: { inicio: 8, fim: 17 } },
+      folgas: [], pausadoAte: null,
       verificacao: { data: 'out/2026', resultado: 'Documento com foto, certidões de antecedentes da Polícia Civil do DF e da Polícia Federal e duas referências confirmadas por telefone.' },
       avaliacoes: [
         { nota: 5, texto: 'Pontual e caprichosa', autor: 'Cliente da Asa Norte', mes: 'nov/2026' },
@@ -140,7 +142,7 @@ export function gerarDadosFicticios(hoje) {
 
   const perfis = [{ email: 'operacao@exemplo.com', papel: 'operacao', clienteId: null, diaristaId: null }];
 
-  return { perfis, ocorrencias, diaristas, clientes, atendimentos, locais, pacotes, parametros, aceites: [], cupons: [novoCupom({ codigo: 'LANCAMENTO', descricao: 'Lançamento do piloto', valor: reais(30),
+  return { perfis, ocorrencias, diaristas, clientes, atendimentos, locais, recorrencias: [], pacotes, parametros, aceites: [], cupons: [novoCupom({ codigo: 'LANCAMENTO', descricao: 'Lançamento do piloto', valor: reais(30),
     validoDe: somarDias(hoje, -10), validoAte: somarDias(hoje, 80), limitePorCliente: 1, orcamentoMensal: reais(3000) })], candidaturas: [contato, emCadastro] };
 }
 

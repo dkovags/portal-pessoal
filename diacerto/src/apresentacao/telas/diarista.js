@@ -2,6 +2,7 @@ import { html } from '../html.js';
 import { ajuda, erro, formAvaliacao, ligarAvaliacoes } from '../componentes.js';
 import { moeda, dataCurta, dataLonga, horario, percentual, lerReais, quando, descreverImovel } from '../formatos.js';
 import { chaveDia } from '../../aplicacao/datas.js';
+import { DIAS_DA_SEMANA } from '../../dominio/index.js';
 
 const ABAS = [['pedidos', 'Pedidos'], ['agenda', 'Agenda'], ['recebimentos', 'Ganhos'], ['precos', 'Preços']];
 
@@ -35,6 +36,7 @@ export async function telaDiarista(ctx, rota) {
             <div class="entre"><span class="mudo">Cliente</span><strong>${a.clienteNome}</strong></div>
             <div class="entre"><span class="mudo">Região</span><strong>${a.clienteRegiao || '-'}</strong></div>
             <div class="entre"><span class="mudo">Modalidade</span><strong>${a.modalidade === 'pacote' ? 'Pacote' : 'Avulso'}</strong></div>
+            ${a.serie ? html`<div class="entre"><span class="mudo">Recorrente</span><strong>${a.serie}</strong></div>` : ''}
             ${a.imovel ? html`<div class="entre"><span class="mudo">Imóvel</span><strong class="direita">${descreverImovel(a.imovel)}</strong></div>` : ''}
             ${a.tarefas?.length ? html`<div class="pilha-curta"><span class="mudo">Tarefas pedidas</span><div class="chips">${a.tarefas.map((t) => html`<span class="etiqueta neutra">${t}</span>`)}</div></div>` : ''}
             <div class="entre"><span class="mudo">Produtos</span><strong>${a.materiais === 'profissional' ? 'Você leva os produtos' : 'Do cliente'}</strong></div>
@@ -45,6 +47,8 @@ export async function telaDiarista(ctx, rota) {
             <button type="button" class="btn contorno-neutro" data-responder="${a.id}" data-aceitar="nao">Não posso</button>
             <button type="button" class="btn" data-responder="${a.id}" data-aceitar="sim">Aceitar</button>
           </div>
+          ${a.serie && painel.pendentes.filter((x) => x.recorrenciaId === a.recorrenciaId).length > 1 && painel.pendentes.find((x) => x.recorrenciaId === a.recorrenciaId).id === a.id
+            ? html`<button type="button" class="btn suave-btn" data-serie="${a.recorrenciaId}">Aceitar todos os ${painel.pendentes.filter((x) => x.recorrenciaId === a.recorrenciaId).length} pedidos desta série</button>` : ''}
           <p class="mudo mini centro-texto">Recusar não afeta sua avaliação.</p>
         </section>`)}
       ${painel.emAndamento.length ? html`<h2 class="subtitulo">Em andamento</h2>` : ''}
@@ -83,19 +87,40 @@ export async function telaDiarista(ctx, rota) {
 
     agenda: () => {
       const hoje = ctx.agora();
+      const horas = Array.from({ length: painel.janela.fim - painel.janela.inicio + 1 }, (_, i) => painel.janela.inicio + i);
       const dias = Array.from({ length: 14 }, (_, i) => { const d = new Date(hoje); d.setDate(d.getDate() + i + 1); return chaveDia(d); });
       const ocupados = new Set([...painel.pendentes, ...painel.agendados, ...painel.emAndamento].map((a) => chaveDia(a.inicio)));
       return html`
+        ${e.ok ? html`<p class="ok" role="status">${e.ok}</p>` : ''}${erro(e.erro)}
         <p class="mudo pequeno">Você escolhe os dias e horários. O DiaCerto funciona das ${painel.janela.inicio}h às ${painel.janela.fim}h.</p>
+        ${painel.diarista.pausadoAte ? html`<p class="cartao aviso-texto">Perfil pausado até ${painel.diarista.pausadoAte.split('-').reverse().join('/')}: você não aparece na busca. <button type="button" class="link-forte" data-retomar>Retomar agora</button></p>` : ''}
+        <form class="cartao pilha-curta" data-semana>
+          <h2 class="subtitulo">Semana padrão</h2>
+          <span class="mudo mini">Os dias marcados abrem sozinhos, toda semana. Para um dia diferente, use a lista abaixo.</span>
+          ${[1, 2, 3, 4, 5, 6, 0].map((dia) => { const j = painel.diarista.agendaSemanal?.[dia]; return html`
+            <div class="linha">
+              <label class="aceite cresce"><input type="checkbox" name="dia-${dia}" ${j ? html`checked` : ''}><span>${DIAS_DA_SEMANA[dia]}</span></label>
+              <select name="inicio-${dia}" aria-label="Início ${DIAS_DA_SEMANA[dia]}">${horas.map((h) => html`<option value="${h}" ${h === (j?.inicio ?? 8) ? html`selected` : ''}>${h}h</option>`)}</select>
+              <select name="fim-${dia}" aria-label="Fim ${DIAS_DA_SEMANA[dia]}">${horas.map((h) => html`<option value="${h}" ${h === (j?.fim ?? 17) ? html`selected` : ''}>${h}h</option>`)}</select>
+            </div>`; })}
+          <button class="btn contorno">Salvar semana padrão</button>
+        </form>
         ${dias.map((d) => {
-          const j = painel.diarista.disponibilidade[d];
+          const j = painel.agenda[d];
           const ocupado = ocupados.has(d);
+          const folga = (painel.diarista.folgas ?? []).includes(d);
           return html`<div class="cartao entre">
             <div class="pilha-curta"><strong class="pequeno">${dataLonga(d)}</strong>
-              <span class="mudo mini">${ocupado ? 'Pedido ou atendimento neste dia' : (j ? `Livre, ${horario(j.inicio, j.fim)}` : 'Fechado')}</span></div>
-            <button type="button" class="chip ${j || ocupado ? html`ativo` : ''}" data-dia="${d}" ${ocupado ? html`disabled` : ''} aria-pressed="${Boolean(j)}">${ocupado ? 'Reservado' : (j ? 'Livre' : 'Fechado')}</button>
+              <span class="mudo mini">${ocupado ? 'Pedido ou atendimento neste dia' : (j ? `Livre, ${horario(j.inicio, j.fim)}` : folga ? 'Folga' : 'Fechado')}</span></div>
+            <button type="button" class="chip ${j || ocupado ? html`ativo` : ''}" data-dia="${d}" data-aberto="${j ? 'sim' : 'nao'}" data-folga="${folga ? 'sim' : 'nao'}" ${ocupado ? html`disabled` : ''} aria-pressed="${Boolean(j)}">${ocupado ? 'Reservado' : (j ? 'Livre' : 'Fechado')}</button>
           </div>`;
-        })}`;
+        })}
+        ${painel.diarista.pausadoAte ? '' : html`<form class="cartao pilha-curta" data-pausar>
+          <h2 class="subtitulo">Férias ou pausa</h2>
+          <label>Pausar o perfil até<input type="date" name="ate" required></label>
+          <span class="mudo mini">Durante a pausa você não aparece na busca nem recebe pedidos. Atendimentos já marcados continuam.</span>
+          <button class="btn contorno">Pausar</button>
+        </form>`}`;
     },
 
     recebimentos: () => html`
@@ -170,9 +195,29 @@ export async function telaDiarista(ctx, rota) {
         const leva = new FormData(ev.currentTarget).has('levaMateriais');
         agir(async () => { await ctx.casos.atualizarPreferencias(id, { levaMateriais: leva }); e.okPreferencias = 'Preferência salva.'; });
       });
+      // dia aberto vira folga; folga volta a abrir; dia fechado abre avulso (8h às 17h)
       raiz.querySelectorAll('[data-dia]').forEach((b) => b.addEventListener('click', () => agir(() => {
-        const atual = painel.diarista.disponibilidade[b.dataset.dia];
-        return ctx.casos.definirDisponibilidade(id, b.dataset.dia, atual ? null : { inicio: 8, fim: 17 });
+        const dia = b.dataset.dia;
+        if (b.dataset.aberto === 'sim') return ctx.casos.marcarFolga(id, dia, true);
+        if (b.dataset.folga === 'sim') return ctx.casos.marcarFolga(id, dia, false);
+        return ctx.casos.definirDisponibilidade(id, dia, { inicio: 8, fim: 17 });
+      })));
+      raiz.querySelector('[data-semana]')?.addEventListener('submit', (ev) => {
+        ev.preventDefault();
+        const f = new FormData(ev.currentTarget);
+        const semana = {};
+        for (let dia = 0; dia <= 6; dia++) if (f.has(`dia-${dia}`)) semana[dia] = { inicio: Number(f.get(`inicio-${dia}`)), fim: Number(f.get(`fim-${dia}`)) };
+        agir(async () => { await ctx.casos.definirAgendaSemanal(id, semana); e.ok = 'Semana padrão salva.'; });
+      });
+      raiz.querySelector('[data-pausar]')?.addEventListener('submit', (ev) => {
+        ev.preventDefault();
+        const ate = String(new FormData(ev.currentTarget).get('ate') ?? '');
+        agir(async () => { const r = await ctx.casos.pausarPerfil(id, ate); e.ok = `Perfil pausado.${r.marcados ? ` Você tem ${r.marcados} atendimento(s) marcado(s) no período, que continuam.` : ''}`; });
+      });
+      raiz.querySelector('[data-retomar]')?.addEventListener('click', () => agir(() => ctx.casos.pausarPerfil(id, null)));
+      raiz.querySelectorAll('[data-serie]').forEach((b) => b.addEventListener('click', () => agir(async () => {
+        const r = await ctx.casos.responderSerie({ recorrenciaId: b.dataset.serie, diaristaId: id, aceitar: true });
+        e.ok = `${r.respondidos} pedidos aceitos.`;
       })));
       raiz.querySelector('[data-precos]')?.addEventListener('submit', (ev) => {
         ev.preventDefault();

@@ -15,7 +15,7 @@ const SEM_PERFIL = {
 const aceitarComoEuMesmo = ([p = {}], perfil) => [{ aceites: p.aceites, email: perfil.email, papel: perfil.papel }];
 
 // ações que criam obrigação exigem os termos vigentes aceitos (a tela pede antes; o servidor confere)
-const EXIGEM_ACEITE = new Set(['solicitarReserva', 'comprarPacote', 'remarcarAtendimento', 'responderPedido', 'pedirSubstituta']);
+const EXIGEM_ACEITE = new Set(['solicitarReserva', 'comprarPacote', 'remarcarAtendimento', 'responderPedido', 'pedirSubstituta', 'criarRecorrencia', 'responderSerie']);
 async function exigirAceites(perfil, dep) {
   if (!dep.aceites) return;
   const faltam = aceitesPendentes(perfil.papel, await dep.aceites.listar(perfil.email));
@@ -47,6 +47,9 @@ const REGRAS = {
     conclusoesParaConfirmar: (_, perfil) => [{ clienteId: perfil.clienteId }],
     registrarFaltaDaDiarista: ([p = {}], perfil) => [{ ...p, clienteId: perfil.clienteId }],
     meusCupons: (_, perfil) => [{ clienteId: perfil.clienteId }],
+    criarRecorrencia: ([p = {}], perfil) => [{ ...p, clienteId: perfil.clienteId }],
+    minhasRecorrencias: (_, perfil) => [{ clienteId: perfil.clienteId }],
+    encerrarRecorrencia: ([p = {}], perfil) => [{ ...p, clienteId: perfil.clienteId }],
     minhaIndicacao: (_, perfil) => [{ clienteId: perfil.clienteId }],
     avisarQuandoAbrir: ([p = {}], perfil) => [{ diaristaId: p.diaristaId, clienteId: perfil.clienteId }],
     cancelarAvisoDeAgenda: ([p = {}], perfil) => [{ diaristaId: p.diaristaId, clienteId: perfil.clienteId }],
@@ -74,6 +77,10 @@ const REGRAS = {
     atualizarPrecos: ([, precos], perfil) => [perfil.diaristaId, precos],
     atualizarPreferencias: ([, prefs], perfil) => [perfil.diaristaId, prefs],
     cancelarPelaDiarista: ([p = {}], perfil) => [{ ...p, diaristaId: perfil.diaristaId }],
+    definirAgendaSemanal: ([, semana], perfil) => [perfil.diaristaId, semana],
+    marcarFolga: ([, data, folga], perfil) => [perfil.diaristaId, data, folga],
+    pausarPerfil: ([, ate], perfil) => [perfil.diaristaId, ate ?? null],
+    responderSerie: ([p = {}], perfil) => [{ ...p, diaristaId: perfil.diaristaId }],
     registrarAusenciaDoCliente: ([p = {}], perfil) => [{ ...p, diaristaId: perfil.diaristaId }],
     definirDisponibilidade: ([, data, janela], perfil) => [perfil.diaristaId, data, janela],
     obterPerfil: (args) => args,
