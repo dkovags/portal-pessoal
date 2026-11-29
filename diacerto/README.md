@@ -62,6 +62,7 @@ a raiz (`apresentacao/api/funcao.js`) usa os repositórios Postgres.
 
 - Projeto atual: `banco/projeto-diacerto/001_esquema.sql` (esquema) e `002_carga_ficticia.sql`
   (gerado por `node banco/gerar-carga.js`).
+- `banco/projeto-diacerto/009`: cupons com regras, cupom no atendimento e avisos de agenda (só acrescenta).
 - `banco/projeto-diacerto/008`: quem cancelou, quando, motivo e substituição (só acrescenta).
 - `banco/projeto-diacerto/007`: local do atendimento, escopo do pedido e repasse com prazo (só acrescenta).
 - `banco/projeto-diacerto/003` a `006`: e-mail da candidata, avaliações, remarcação e, no `006`, autocadastro com
@@ -117,6 +118,14 @@ a raiz (`apresentacao/api/funcao.js`) usa os repositórios Postgres.
 - **Substituição (RF05):** depois de cancelamento ou falta da profissional, o cliente vê quem está livre no mesmo dia
   e horário (ou na próxima hora cheia, se já passou), com preço e tarefas que a substituta não faz, e escolhe.
   Vira um pedido novo, com o mesmo imóvel, escopo e instruções, que ela precisa aceitar.
+- **Cupons (RF06):** aba Cupons na operação: campanhas com desconto, validade, usos por cliente, só primeiro
+  atendimento e orçamento do mês, com relatório de retorno (usos, gasto, clientes que voltaram sem cupom e receita
+  líquida). Recusa e cancelamento devolvem o uso. A tela inicial mostra só as campanhas vigentes; nenhum cupom
+  entra sozinho na reserva (a tela sugere os que o cliente pode usar).
+- **Indicação e aviso de agenda (RF10):** cada cliente tem um código que dá R$ 30 no primeiro atendimento de quem
+  chega; quando esse atendimento é concluído sem contestação, quem indicou ganha um crédito pessoal de R$ 30 (válido
+  por 6 meses). O cliente pede "avise-me" quando a profissional não tem horários, e recebe um aviso quando ela abre
+  um dia novo.
 - **Pacote (`#/pacote/<diarista>`, `#/pacotes`):** compra explícita, paga de uma vez, com preço e política de
   cancelamento travados na compra. O saldo é calculado pelos atendimentos ligados ao pacote: pedido recusado ou
   cancelado no prazo devolve o atendimento; cancelado fora do prazo gasta o atendimento, paga a parte da

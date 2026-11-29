@@ -19,6 +19,20 @@
  * @property {(a:{email:string, documento:string, versao:string, aceitoEm:Date}) => Promise<void>} registrar
  */
 /**
+ * Cupons (RF06) e códigos de indicação e créditos (RF10).
+ * @typedef {object} RepositorioCupons
+ * @property {(codigo:string) => Promise<any|null>} obter @property {() => Promise<any[]>} listar
+ * @property {(c:any) => Promise<void>} salvar
+ */
+/**
+ * Pedidos de aviso de agenda aberta (RF10).
+ * @typedef {object} RepositorioInteresses
+ * @property {(diaristaId:string) => Promise<{clienteId:string, diaristaId:string}[]>} listarPorDiarista
+ * @property {(clienteId:string) => Promise<{clienteId:string, diaristaId:string}[]>} doCliente
+ * @property {(i:{clienteId:string, diaristaId:string, criadoEm:Date}) => Promise<void>} salvar
+ * @property {(clienteId:string, diaristaId:string) => Promise<void>} remover
+ */
+/**
  * Endereço e instruções de acesso de cada atendimento (RF01), guardados à parte: só vão para a
  * profissional quando o caso de uso pede, depois do aceite.
  * @typedef {object} RepositorioLocais

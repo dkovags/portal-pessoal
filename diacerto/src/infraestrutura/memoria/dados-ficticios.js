@@ -1,7 +1,7 @@
 // Dados fictícios do protótipo, gerados em relação à data de hoje.
 // Nomes, avaliações e endereços são inventados.
 import {
-  reais, calcularAtendimento, STATUS, novaCandidatura, novoPacote, parteEditavel, PARAMETROS_PADRAO,
+  reais, calcularAtendimento, STATUS, novaCandidatura, novoPacote, parteEditavel, novoCupom, PARAMETROS_PADRAO,
 } from '../../dominio/index.js';
 
 const chave = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -140,7 +140,8 @@ export function gerarDadosFicticios(hoje) {
 
   const perfis = [{ email: 'operacao@exemplo.com', papel: 'operacao', clienteId: null, diaristaId: null }];
 
-  return { perfis, ocorrencias, diaristas, clientes, atendimentos, locais, pacotes, parametros, aceites: [], cupons: { LANCAMENTO: reais(30) }, candidaturas: [contato, emCadastro] };
+  return { perfis, ocorrencias, diaristas, clientes, atendimentos, locais, pacotes, parametros, aceites: [], cupons: [novoCupom({ codigo: 'LANCAMENTO', descricao: 'Lançamento do piloto', valor: reais(30),
+    validoDe: somarDias(hoje, -10), validoAte: somarDias(hoje, 80), limitePorCliente: 1, orcamentoMensal: reais(3000) })], candidaturas: [contato, emCadastro] };
 }
 
 function proximoDiaUtil(hoje, minimo) {

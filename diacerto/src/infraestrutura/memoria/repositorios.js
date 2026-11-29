@@ -105,9 +105,25 @@ export function repositorioParametrosEmMemoria(iniciais = [], relogio) {
   };
 }
 
-/** @returns {import('../../aplicacao/portas.js').ServicoCupons} */
-export function cuponsEmMemoria(tabela) {
-  return { async valor(codigo) { return tabela[String(codigo).trim().toUpperCase()] ?? null; } };
+/** @returns {import('../../aplicacao/portas.js').RepositorioCupons} */
+export function repositorioCuponsEmMemoria(iniciais = []) {
+  const dados = new Map(iniciais.map((c) => [c.codigo, clonar(c)]));
+  return {
+    async obter(codigo) { const k = String(codigo ?? '').trim().toUpperCase(); return dados.has(k) ? clonar(dados.get(k)) : null; },
+    async listar() { return [...dados.values()].map(clonar); },
+    async salvar(c) { dados.set(c.codigo, clonar(c)); },
+  };
+}
+
+/** @returns {import('../../aplicacao/portas.js').RepositorioInteresses} */
+export function repositorioInteressesEmMemoria() {
+  let dados = [];
+  return {
+    async listarPorDiarista(id) { return dados.filter((i) => i.diaristaId === id).map(clonar); },
+    async doCliente(id) { return dados.filter((i) => i.clienteId === id).map(clonar); },
+    async salvar(i) { if (!dados.some((x) => x.clienteId === i.clienteId && x.diaristaId === i.diaristaId)) dados.push(clonar(i)); },
+    async remover(c, d) { dados = dados.filter((x) => !(x.clienteId === c && x.diaristaId === d)); },
+  };
 }
 
 /** @returns {import('../../aplicacao/portas.js').RepositorioOcorrencias} */

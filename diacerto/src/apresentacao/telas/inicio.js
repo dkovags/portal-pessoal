@@ -1,7 +1,9 @@
 import { html } from '../html.js';
 import { icone } from '../componentes.js';
+import { moeda } from '../formatos.js';
 
-export async function telaInicio() {
+export async function telaInicio(ctx) {
+  const campanhas = await ctx.casos.cuponsVigentes().catch(() => []);
   return { html: html`
     <header class="topo entre">
       <span class="marca">${icone.logo}<span>DiaCerto</span></span>
@@ -15,7 +17,7 @@ export async function telaInicio() {
       <a class="btn" href="#/busca">Encontrar profissional</a>
       <a class="btn contorno" href="#/trabalhe">Quero trabalhar com o DiaCerto</a>
     </section>
-    <section class="cartao aviso">${icone.cupom}<p><strong>Lançamento:</strong> use o cupom LANCAMENTO e ganhe R$ 30 de desconto em cada atendimento até [DATA FINAL DO LANÇAMENTO].</p></section>
+    ${campanhas.map((c) => html`<section class="cartao aviso">${icone.cupom}<p><strong>${c.descricao}:</strong> use o cupom ${c.codigo} e ganhe ${moeda(c.valor)} de desconto${c.apenasNovosClientes ? ' no primeiro atendimento' : c.limitePorCliente > 1 ? ` em até ${c.limitePorCliente} atendimentos` : ' em um atendimento'}, até ${new Date(c.validoAte).toLocaleDateString('pt-BR')}. Sujeito à disponibilidade do mês.</p></section>`)}
     <section class="pilha">
       <h2 class="subtitulo">Como funciona</h2>
       <ol class="passos">

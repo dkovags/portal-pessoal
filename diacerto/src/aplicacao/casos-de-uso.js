@@ -5,7 +5,7 @@ import {
   novoLocal, normalizarInstrucoes, localVisivelParaDiarista, instrucoesEditaveis, novoImovel, novoEscopo,
   concluirPelaDiarista, confirmarConclusao, contestarConclusao, prazoDeContestacaoAberto, novaOcorrencia,
   resolverOcorrencia, canceladoPeloCliente, cancelarPelaDiarista, registrarFalta, registrarAusencia,
-  substituicaoAberta, escopoParaSubstituta, CANCELADO_POR,
+  substituicaoAberta, escopoParaSubstituta, CANCELADO_POR, validarUsoDoCupom, normalizarCodigo,
   STATUS, STATUS_ATIVOS, REPASSE, RegraDeNegocioViolada, PARAMETROS_PADRAO,
 } from '../dominio/index.js';
 import { chaveDia, deChave } from './datas.js';
@@ -15,6 +15,7 @@ import { criarCasosDeAcesso } from './acessos.js';
 import { criarCasosDeAvaliacao } from './avaliacoes.js';
 import { criarCasosDeParametros } from './parametros.js';
 import { comRepassesEmDia, pagarRepasse } from './repasses.js';
+import { criarCasosDeCupons } from './cupons.js';
 
 const HORAS = { diaria: 8, meiaDiaria: 4 };
 
@@ -148,6 +149,7 @@ function montarCasos(dep) {
     ...(dep.perfis ? criarCasosDeAcesso(dep) : {}),
     ...(dep.avaliacoes ? criarCasosDeAvaliacao(dep) : {}),
     ...(dep.configuracao ? criarCasosDeParametros(dep) : {}),
+    ...criarCasosDeCupons(dep),
     /** @param {{regiao?:string, data?:string, duracao?:'diaria'|'meiaDiaria'|'todas'}} f */
     async buscarProfissionais(f = {}) {
       const lista = await dep.diaristas.listar({ regiao: f.regiao });
@@ -189,9 +191,16 @@ function montarCasos(dep) {
           politicaCancelamento: { ...(pacote.politicaCancelamento ?? parametros.cancelamento) } };
       }
       const politicaCancelamento = { ...parametros.cancelamento };
-      const cupom = codigoCupom ? (await dep.cupons.valor(codigoCupom, clienteId)) : 0;
-      if (codigoCupom && cupom === null) throw new RegraDeNegocioViolada('CUPOM_INVALIDO', 'Cupom inválido ou expirado.');
-      return { modalidade: 'avulso', pacoteAtivo: null, valores: precoDe(d, duracao, 'avulso', cupom ?? 0), politicaCancelamento };
+      // RF06: validade, limite por cliente, primeiro atendimento e orçamento do mês
+      let desconto = 0;
+      const cupomCodigo = codigoCupom ? normalizarCodigo(codigoCupom) : null;
+      if (cupomCodigo) {
+        const [cupom, doCliente, todos] = await Promise.all([dep.cupons.obter(cupomCodigo),
+          clienteId ? dep.atendimentos.listarPorCliente(clienteId) : [], dep.atendimentos.listarTodos()]);
+        desconto = validarUsoDoCupom(cupom, { clienteId, agora: dep.relogio.agora(), doCliente, todos });
+      }
+      return { modalidade: 'avulso', pacoteAtivo: null, valores: precoDe(d, duracao, 'avulso', desconto), politicaCancelamento,
+        cupomCodigo: desconto ? cupomCodigo : null };
     },
 
     async solicitarReserva(p) {
@@ -227,6 +236,7 @@ function montarCasos(dep) {
         pacoteId: sim.pacoteAtivo?.id ?? null, autorizacao: sim.pacoteAtivo?.autorizacao ?? undefined,
         politicaCancelamento: sim.politicaCancelamento, taxaCancelamento: 0,
         imovel, tarefas: escopo.tarefas, materiais: escopo.materiais, repasse: null,
+        cupomCodigo: sim.cupomCodigo ?? null, criadoEm: dep.relogio.agora(),
       });
       await dep.atendimentos.salvar(atendimento);
       await dep.locais.salvar(atendimento.id, local);
@@ -499,6 +509,7 @@ function montarCasos(dep) {
         porDiarista.get(a.diaristaId).push(a);
       }
       const saida = [];
+      const avisos = dep.interesses ? new Set((await dep.interesses.doCliente(clienteId)).map((i) => i.diaristaId)) : new Set();
       for (const [id, ats] of porDiarista) {
         const d = await dep.diaristas.obter(id);
         const concluidos = ats.filter((a) => a.status === STATUS.CONCLUIDO).sort((x, y) => y.inicio - x.inicio);
@@ -508,7 +519,7 @@ function montarCasos(dep) {
         const pacote = await pacoteDisponivel(clienteId, id);
         const livres = await horariosLivres(d, 2);
         saida.push({ diarista: { id: d.id, nome: d.nome, iniciais: d.iniciais }, vezes: concluidos.length,
-          ultima: concluidos[0]?.inicio ?? null, proximo, pacote, proximosLivres: livres });
+          ultima: concluidos[0]?.inicio ?? null, proximo, pacote, proximosLivres: livres, avisoDeAgenda: avisos.has(id) });
       }
       return saida.sort((x, y) => y.vezes - x.vezes);
     },
@@ -585,6 +596,13 @@ function montarCasos(dep) {
       const disp = { ...d.disponibilidade };
       if (janela) { verificarJanela(janela.inicio, janela.fim, parametros); disp[data] = janela; } else delete disp[data];
       await dep.diaristas.salvar({ ...d, disponibilidade: disp });
+      // RF10: dia novo na agenda avisa quem pediu (e o pedido de aviso se encerra)
+      if (janela && !d.disponibilidade[data] && dep.interesses) {
+        for (const i of await dep.interesses.listarPorDiarista(diaristaId)) {
+          await dep.notificador.enviar({ para: i.clienteId, canal: 'whatsapp', texto: `${d.nome} abriu horários na agenda. Reserve pelo app.` });
+          await dep.interesses.remover(i.clienteId, diaristaId);
+        }
+      }
       return disp;
     },
   };

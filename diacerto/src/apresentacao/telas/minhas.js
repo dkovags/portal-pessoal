@@ -10,6 +10,7 @@ import { erro, formAvaliacao, ligarAvaliacoes } from '../componentes.js';
 export async function telaMinhas(ctx) {
   const lista = await ctx.casos.minhasDiaristas(ctx.sessao.clienteId);
   const e = ctx.estado('minhas', { cancelar: null, previa: null, erro: '', ok: '', notaBaixa: null, contestar: null });
+  const cupons = await ctx.casos.meusCupons({ clienteId: ctx.sessao.clienteId });
   const pendentes = await ctx.casos.pendentesDeAvaliacao({ clienteId: ctx.sessao.clienteId });
   const confirmar = await ctx.casos.conclusoesParaConfirmar({ clienteId: ctx.sessao.clienteId });
   const substituir = await ctx.casos.substituicoesPendentes({ clienteId: ctx.sessao.clienteId });
@@ -98,13 +99,18 @@ export async function telaMinhas(ctx) {
             <div class="cresce"><strong>${x.diarista.nome}</strong>
               <span class="mudo pequeno bloco">${x.vezes === 0 ? 'Primeiro atendimento solicitado' : html`${x.vezes} ${x.vezes === 1 ? 'atendimento' : 'atendimentos'} com você`}${x.ultima ? html` · última vez em ${dataCurta(x.ultima)}` : ''}</span></div></div>
           ${x.pacote ? html`<a class="etiqueta" href="#/pacotes">Pacote: ${x.pacote.saldo} de ${x.pacote.total} disponíveis</a>` : ''}
-          <span class="mudo pequeno">${x.proximosLivres.length ? html`Próximos horários livres: ${x.proximosLivres.map((h) => `${dataCurta(h.data)} (${horario(h.inicio, h.fim)})`).join('; ')}` : 'Sem horários livres no momento. Você recebe um aviso quando ela abrir a agenda.'}</span>
+          <span class="mudo pequeno">${x.proximosLivres.length ? html`Próximos horários livres: ${x.proximosLivres.map((h) => `${dataCurta(h.data)} (${horario(h.inicio, h.fim)})`).join('; ')}` : 'Sem horários livres no momento.'}</span>
+          ${x.proximosLivres.length ? '' : x.avisoDeAgenda
+            ? html`<span class="mudo mini">Você recebe um aviso no WhatsApp quando ela abrir horários. <button type="button" class="link-forte" data-sem-aviso="${x.diarista.id}">Não avisar</button></span>`
+            : html`<button type="button" class="btn suave-btn" data-avisar="${x.diarista.id}">Avise-me quando ela abrir horários</button>`}
           ${x.proximosLivres.length
             ? html`<a class="btn suave-btn" href="${x.pacote ? `#/reserva/${x.diarista.id}?duracao=${x.pacote.duracao}&modalidade=pacote` : `#/reserva/${x.diarista.id}`}">Agendar com ${x.diarista.nome.split(' ')[0]}${x.pacote ? ' pelo pacote' : ''}</a>`
             : html`<a class="btn contorno" href="#/busca">Ver outras profissionais</a>`}
         </div>`)}
     </section>
-    <section class="cartao aviso">${icone.cupom}<p><strong>Indique o DiaCerto.</strong> Quem você indicar ganha R$ 30 no primeiro atendimento, e você ganha R$ 30 no próximo.</p></section>
+    <section class="cartao aviso">${icone.cupom}<div class="pilha-curta"><p><strong>Indique o DiaCerto.</strong> Quem você indicar ganha ${moeda(cupons.recompensa)} no primeiro atendimento. Quando esse atendimento for concluído, você ganha um cupom de ${moeda(cupons.recompensa)}.</p>
+      ${cupons.indicacao ? html`<p class="pequeno">Seu código: <strong>${cupons.indicacao.codigo}</strong></p>` : html`<button type="button" class="btn contorno" data-indicar>Ver meu código</button>`}
+      ${cupons.usaveis.length ? html`<p class="mini mudo">Cupons para usar: ${cupons.usaveis.map((c) => `${c.codigo} (${moeda(c.valor)})`).join(', ')}.</p>` : ''}</div></section>
   `,
   ligar(raiz) {
     const agir = async (fn) => { e.erro = ''; e.ok = ''; try { await fn(); } catch (falha) { e.erro = falha.message; } ctx.redesenhar(); };
@@ -127,6 +133,12 @@ export async function telaMinhas(ctx) {
     })));
     raiz.querySelectorAll('[data-dispensar]').forEach((b) => b.addEventListener('click', () => agir(() =>
       ctx.casos.recusarSubstituicao({ atendimentoId: b.dataset.dispensar, clienteId: ctx.sessao.clienteId }))));
+    raiz.querySelector('[data-indicar]')?.addEventListener('click', () => agir(() => ctx.casos.minhaIndicacao({ clienteId: ctx.sessao.clienteId })));
+    raiz.querySelectorAll('[data-avisar]').forEach((b) => b.addEventListener('click', () => agir(async () => {
+      await ctx.casos.avisarQuandoAbrir({ clienteId: ctx.sessao.clienteId, diaristaId: b.dataset.avisar }); e.ok = 'Combinado: avisamos quando ela abrir horários.';
+    })));
+    raiz.querySelectorAll('[data-sem-aviso]').forEach((b) => b.addEventListener('click', () => agir(() =>
+      ctx.casos.cancelarAvisoDeAgenda({ clienteId: ctx.sessao.clienteId, diaristaId: b.dataset.semAviso }))));
     raiz.querySelectorAll('[data-confirmar-conclusao]').forEach((b) => b.addEventListener('click', () => agir(async () => {
       await ctx.casos.confirmarConclusao({ atendimentoId: b.dataset.confirmarConclusao, clienteId: ctx.sessao.clienteId });
       e.ok = 'Obrigado! O pagamento da profissional foi liberado.';
