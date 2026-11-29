@@ -8,9 +8,19 @@ import { TokenInvalido } from './jwt.js';
 const LIMITE_CORPO = 64 * 1024;
 
 /**
- * @param {{casos:Record<string,Function>, dep:any, verificarToken:(t:string)=>Promise<any>, origens:string[], registrar?:(e:any)=>void, verificarBanco?:()=>Promise<any>}} op
+ * @param {{casos:Record<string,Function>, dep:any, verificarToken:(t:string)=>Promise<any>, origens:string[], registrar?:(e:any)=>void,
+ *   verificarBanco?:()=>Promise<any>, emailsPermitidos?:string[]|null}} op
+ * `emailsPermitidos`: protótipo fechado. Só essas contas usam a API (inclusive as operações públicas); /saude continua aberto.
  */
-export function criarServidor({ casos, dep, verificarToken, origens, registrar = console.error, verificarBanco = null }) {
+export function criarServidor({ casos, dep, verificarToken, origens, registrar = console.error, verificarBanco = null, emailsPermitidos = null }) {
+  const lista = emailsPermitidos?.length ? new Set(emailsPermitidos.map((e) => e.trim().toLowerCase()).filter(Boolean)) : null;
+  /** Com a lista ligada, quem não está nela não passa daqui. */
+  function barrar(origem, u) {
+    if (!lista) return null;
+    if (!u) return responder(origem, 401, { erro: { codigo: 'LOGIN', mensagem: 'Protótipo fechado para testes. Entre com a conta autorizada.' } });
+    if (!lista.has(u.email)) return responder(origem, 403, { erro: { codigo: 'RESTRITO', mensagem: `Protótipo fechado para testes. A conta ${u.email} não tem acesso.` } });
+    return null;
+  }
   const cors = (origem) => ({
     'Access-Control-Allow-Origin': origens.includes(origem) ? origem : origens[0],
     'Access-Control-Allow-Headers': 'authorization, content-type',
@@ -45,6 +55,8 @@ export function criarServidor({ casos, dep, verificarToken, origens, registrar =
         }
         if (request.method === 'GET' && caminho.endsWith('/eu')) {
           const u = await quemE(request);
+          const barrado = barrar(origem, u);
+          if (barrado) return barrado;
           if (!u) return responder(origem, 401, { erro: { codigo: 'LOGIN', mensagem: 'Entre com a sua conta.' } });
           const aceitesPendentes = u.perfil && casos.aceitesPendentes ? await casos.aceitesPendentes({ email: u.email, papel: u.perfil.papel }) : [];
           return responder(origem, 200, { resultado: { email: u.email, ...(u.perfil ?? { papel: null }), aceitesPendentes } });
@@ -57,6 +69,8 @@ export function criarServidor({ casos, dep, verificarToken, origens, registrar =
         if (texto.length > LIMITE_CORPO) return responder(origem, 413, { erro: { codigo: 'TAMANHO', mensagem: 'Pedido grande demais.' } });
         const { args = [] } = texto ? JSON.parse(texto) : {};
         const u = await quemE(request);
+        const barrado = barrar(origem, u);
+        if (barrado) return barrado;
         const permitidos = await autorizar(nome, args, u?.perfil ?? null, dep, u?.email ?? null);
         // RF15: ações da operação ficam na trilha de auditoria em nome de quem está logado
         const alvo = u?.perfil?.papel === 'operacao' ? comAuditoria(casos, dep, u.email) : casos;

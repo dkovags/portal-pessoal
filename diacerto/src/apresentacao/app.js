@@ -40,18 +40,18 @@ function lerRota() {
   return { nome, params, query: Object.fromEntries(new URLSearchParams(busca)) };
 }
 
-function portao(raiz, mensagem, acoes = []) {
+function portao(raiz, mensagem, acoes = [], demo = false) {
   raiz.innerHTML = String(html`
     <main class="tela portao">
       <span class="marca"><span>DiaCerto</span></span>
       <h1 class="titulo">Protótipo do piloto</h1>
       <p class="mudo" role="status">${mensagem}</p>
       ${acoes.map((a) => html`<button type="button" class="btn ${a.secundaria ? html`contorno` : ''}" data-acao="${a.id}">${a.rotulo}</button>`)}
-      <a class="link-forte" href="?demo#/">Abrir a demonstração sem login (dados só neste navegador)</a>
+      ${demo ? html`<a class="link-forte" href="?demo#/">Abrir a demonstração com dados fictícios</a>` : ''}
       <p class="mudo mini">${Object.entries(TEXTOS_LEGAIS).map(([id, d], i) => html`${i ? ' · ' : ''}<button type="button" class="link-forte" data-documento="${id}">${d.titulo}</button>`)}</p>
     </main>`);
   for (const a of acoes) raiz.querySelector(`[data-acao="${a.id}"]`).addEventListener('click', a.fazer);
-  raiz.querySelectorAll('[data-documento]').forEach((b) => b.addEventListener('click', () => mostrarDocumento(raiz, b.dataset.documento, () => portao(raiz, mensagem, acoes))));
+  raiz.querySelectorAll('[data-documento]').forEach((b) => b.addEventListener('click', () => mostrarDocumento(raiz, b.dataset.documento, () => portao(raiz, mensagem, acoes, demo))));
 }
 
 /** Documento legal fora do app (antes do login ou por link direto). */
@@ -68,10 +68,7 @@ function mostrarDocumento(raiz, id, voltar) {
 
 /** Escolhe a origem dos casos de uso: API do servidor com login Google (padrão) ou memória (?demo). */
 export async function iniciar(raiz) {
-  if (new URLSearchParams(location.search).has('demo')) {
-    const infra = criarInfraestruturaEmMemoria();
-    return montarApp(raiz, comAuditoria(criarCasosDeUso(infra), infra, 'operacao@exemplo.com'), { modo: 'memoria', papel: 'operacao', aceitesPendentes: [], agora: () => infra.relogio.agora() });
-  }
+  const querDemo = new URLSearchParams(location.search).has('demo');
   const rota = lerRota();
   if (rota.nome === 'termos' && TEXTOS_LEGAIS[rota.params[0]]) {
     // link direto para um documento: abre sem pedir login
@@ -85,7 +82,7 @@ export async function iniciar(raiz) {
   }
   const sessao = await login.sessao();
   if (!sessao) {
-    return portao(raiz, 'Entre com a sua conta Google para continuar.', [{ id: 'entrar', rotulo: 'Entrar com Google', fazer: async () => {
+    return portao(raiz, 'Protótipo fechado para testes. Entre com a conta Google autorizada.', [{ id: 'entrar', rotulo: 'Entrar com Google', fazer: async () => {
       try { await login.entrar(); } catch { portao(raiz, 'Não foi possível iniciar o login. Tente de novo.'); }
     } }]);
   }
@@ -95,12 +92,17 @@ export async function iniciar(raiz) {
   try { eu = await api.eu(); } catch (falha) {
     return portao(raiz, falha.message, [{ id: 'sair', rotulo: 'Sair', secundaria: true, fazer: sair }]);
   }
+  // a demonstração também só abre para quem o servidor deixou passar
+  if (querDemo) {
+    const infra = criarInfraestruturaEmMemoria();
+    return montarApp(raiz, comAuditoria(criarCasosDeUso(infra), infra, 'operacao@exemplo.com'), { modo: 'memoria', papel: 'operacao', aceitesPendentes: [], agora: () => infra.relogio.agora(), sair });
+  }
   const base = { modo: 'servidor', email: eu.email, sair, agora: () => new Date() };
   if (!eu.papel) {
     // sem acesso ainda: autocadastro como cliente (RF14); diaristas são cadastradas pela operação
     return montarApp(raiz, api.casos, { ...base, papel: 'visitante', nome: sessao.user?.name ?? '', aceitesPendentes: [], aoCadastrar: () => location.reload() });
   }
-  return montarApp(raiz, api.casos, { ...base, papel: eu.papel, clienteId: eu.clienteId, diaristaId: eu.diaristaId, aceitesPendentes: eu.aceitesPendentes ?? [] });
+  return montarApp(raiz, api.casos, { ...base, papel: eu.papel, clienteId: eu.clienteId, diaristaId: eu.diaristaId, aceitesPendentes: eu.aceitesPendentes ?? [], demo: eu.papel === 'operacao' });
 }
 
 function montarApp(raiz, casos, info) {
@@ -143,8 +145,8 @@ function montarApp(raiz, casos, info) {
       const r = await tela(ctx, rotaAtual);
       raiz.innerHTML = String(html`
         <div class="faixa-prototipo" role="note">${info.modo === 'servidor'
-          ? html`Protótipo · ${info.email} · <button type="button" class="link-claro" data-sair>Sair</button>`
-          : 'Demonstração com dados fictícios, só neste navegador'}${operacao ? html` ·
+          ? html`Protótipo · ${info.email}${info.demo ? html` · <a href="?demo#/">Demonstração</a>` : ''} · <button type="button" class="link-claro" data-sair>Sair</button>`
+          : html`Demonstração com dados fictícios, só neste navegador · <a href="${location.pathname}#/">Sair da demonstração</a>`}${operacao ? html` ·
           <a href="#/">Ver como cliente</a> · <a href="#/diarista">Ver como diarista</a> · <a href="#/operacao">Ver como operação</a> · <a href="#/boas-vindas">Ver cadastro</a>` : ''}${traduzivel ? html` ·
           <button type="button" class="link-claro" data-idioma="${idioma === 'en' ? 'pt' : 'en'}" lang="${idioma === 'en' ? 'pt-BR' : 'en'}" data-sem-traducao>${idioma === 'en' ? IDIOMAS.pt : IDIOMAS.en}</button>` : ''}</div>
         ${traduzivel && idioma === 'en' ? html`<p class="faixa-idioma" role="note" data-sem-traducao lang="en">Some messages and the legal documents are in Portuguese only; the Portuguese version prevails.</p>` : ''}

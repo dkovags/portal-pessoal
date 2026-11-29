@@ -14,5 +14,7 @@ export function criarHandler(ambiente = process.env) {
     verificarToken: verificadorJwt({ jwksUrl: ambiente.NEON_AUTH_JWKS_URL, emissor: ambiente.NEON_AUTH_BASE_URL }),
     verificarBanco: () => db.consultar('select 1 as ok'),
     origens: String(ambiente.ORIGENS || 'https://pessoal.kovags.com').split(',').map((s) => s.trim()),
+    // protótipo fechado: e-mails separados por vírgula; vazio abre para qualquer conta Google
+    emailsPermitidos: ambiente.ACESSO_RESTRITO_A ? String(ambiente.ACESSO_RESTRITO_A).split(',') : null,
   });
 }

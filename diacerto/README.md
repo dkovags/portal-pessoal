@@ -7,7 +7,13 @@ Há dois modos:
 
 - **Padrão (`/diacerto/`):** login Google e todas as operações feitas pelo servidor (API do DiaCerto no Neon
   Functions, projeto Neon `diacerto`, AWS us-east-1). O navegador não acessa o banco nem calcula cobranças.
-- **Demonstração (`/diacerto/?demo`):** sem login, com dados fictícios em memória no próprio navegador.
+- **Demonstração (`/diacerto/?demo`):** dados fictícios em memória no próprio navegador. Enquanto o protótipo
+  estiver fechado, só abre depois do login de uma conta autorizada (link na faixa do topo da operação).
+
+**Protótipo fechado:** com a variável `ACESSO_RESTRITO_A` na função (e-mails separados por vírgula), só essas
+contas usam a API, inclusive as operações públicas; os demais recebem 401 ou 403 e a tela de entrada avisa que o
+protótipo está fechado. `/saude` e os documentos legais (`#/termos/...`) continuam abertos. Sem a variável, volta
+o comportamento aberto. O código é público, então o fechamento protege os dados do servidor, não o código.
 
 Os dados de clientes e diaristas ainda são fictícios e nenhum pagamento real é feito: autorizações, capturas,
 estornos e avisos ficam registrados na tabela `diacerto.eventos`.
@@ -54,7 +60,8 @@ a raiz (`apresentacao/api/funcao.js`) usa os repositórios Postgres.
 - Reservar, comprar pacote, remarcar e aceitar pedido exigem os termos vigentes aceitos (a tela pede antes; o
   servidor confere). O aceite e a alteração de parâmetros ficam sempre em nome de quem está logado.
 - O inicializador (`servidor/inicializador/index.mjs`) baixa do GitHub os arquivos de `servidor/arquivos.json`,
-  fixados num commit pela variável `CODIGO_VERSAO`. Atualizar o servidor é trocar essa variável na função.
+  fixados num commit pela variável `CODIGO_VERSAO`. Atualizar o servidor é trocar essa variável na função
+  (as outras: `ORIGENS`, `TZ` e, enquanto fechado, `ACESSO_RESTRITO_A`).
 - Acessos: na Operação, aba Acessos (cadastrar cliente, dar acesso a diarista ou à operação, remover). O cadastro
   assistido também recebe o e-mail da diarista, e a aprovação já libera o acesso dela.
 
