@@ -4,6 +4,8 @@ import {
   novoPacote, situacaoDoPacote, encerrarPacote as fecharPacote, aplicarParametros,
   novoLocal, normalizarInstrucoes, localVisivelParaDiarista, instrucoesEditaveis, novoImovel, novoEscopo,
   concluirPelaDiarista, confirmarConclusao, contestarConclusao, prazoDeContestacaoAberto, novaOcorrencia,
+  resolverOcorrencia, canceladoPeloCliente, cancelarPelaDiarista, registrarFalta, registrarAusencia,
+  substituicaoAberta, escopoParaSubstituta, CANCELADO_POR,
   STATUS, STATUS_ATIVOS, REPASSE, RegraDeNegocioViolada, PARAMETROS_PADRAO,
 } from '../dominio/index.js';
 import { chaveDia, deChave } from './datas.js';
@@ -46,6 +48,42 @@ export function criarCasosDeUso(dep) {
 function montarCasos(dep) {
   const parametros = dep.parametros ?? PARAMETROS_PADRAO;
   const horasParaContestar = (parametros.conclusao ?? PARAMETROS_PADRAO.conclusao).horasParaContestar;
+
+  /** Devolve ao cliente e paga a parte da profissional, quando houver (pacote: o que não fica com ela volta como dinheiro). */
+  async function acertarCancelamento(a, reembolso, devido, motivo) {
+    if (a.autorizacao && reembolso > 0) await dep.pagamento.estornar({ autorizacao: a.autorizacao, valor: reembolso, motivo: `${motivo}:${a.id}` });
+    if (a.autorizacao && devido > 0) {
+      await dep.pagamento.capturarComSplit({ autorizacao: a.autorizacao, repasseDiarista: devido, motivo: `${motivo}-devido:${a.id}`, idempotencia: `${motivo}:${a.id}` });
+    }
+  }
+
+  async function daDiarista(atendimentoId, diaristaId) {
+    const a = await dep.atendimentos.obter(atendimentoId);
+    if (!a || a.diaristaId !== diaristaId) throw new RegraDeNegocioViolada('NAO_ENCONTRADO', 'Atendimento não encontrado.');
+    return a;
+  }
+
+  /** Sugestões de substituta para um atendimento cancelado pela profissional ou com falta (RF05). */
+  async function sugestoesPara(a) {
+    const agora = dep.relogio.agora();
+    const c = await dep.clientes.obter(a.clienteId);
+    const data = chaveDia(a.inicio);
+    // se o horário original já passou (falta), a substituta começa na próxima hora cheia
+    const horaInicio = a.inicio > agora ? a.horaInicio : agora.getHours() + 1;
+    const horaFim = horaInicio + HORAS[a.duracao] + (a.duracao === 'diaria' ? 1 : 0);
+    if (horaInicio < parametros.janela.inicio || horaFim > parametros.janela.fim) return [];
+    const saida = [];
+    for (const d of await dep.diaristas.listar({ regiao: c.regiao })) {
+      const janela = d.disponibilidade[data];
+      if (d.id === a.diaristaId || !janela || horaInicio < janela.inicio || horaFim > janela.fim) continue;
+      if ((await diasOcupados(d.id)).has(data)) continue;
+      const sim = await casos.simularReserva({ diaristaId: d.id, clienteId: c.id, duracao: a.duracao });
+      const escopo = escopoParaSubstituta(a, d);
+      saida.push({ ...resumo(d, await concluidosCom(d.id), a.duracao), horaInicio, horaFim, modalidade: sim.modalidade,
+        totalCliente: sim.modalidade === 'pacote' ? 0 : sim.valores.totalCliente, faltam: escopo.faltam });
+    }
+    return saida.sort((x, y) => (y.nota ?? 0) - (x.nota ?? 0));
+  }
 
   async function doCliente(atendimentoId, clienteId) {
     const a = await dep.atendimentos.obter(atendimentoId);
@@ -329,16 +367,94 @@ function montarCasos(dep) {
     async cancelarPeloCliente({ atendimentoId, clienteId }) {
       const calc = await casos.simularCancelamento({ atendimentoId, clienteId });
       const a = await dep.atendimentos.obter(atendimentoId);
-      const cancelado = { ...mudarStatus(a, STATUS.CANCELADO), taxaCancelamento: calc.devidoDiarista };
-      if (a.autorizacao && calc.reembolsoCliente > 0) {
-        await dep.pagamento.estornar({ autorizacao: a.autorizacao, valor: calc.reembolsoCliente, motivo: `cancelamento:${a.id}` });
-      }
-      if (a.autorizacao && calc.devidoDiarista > 0) {
-        await dep.pagamento.capturarComSplit({ autorizacao: a.autorizacao, repasseDiarista: calc.devidoDiarista, motivo: `cancelamento-tardio:${a.id}` });
-      }
+      const cancelado = { ...canceladoPeloCliente(a, dep.relogio.agora(), !calc.gratuito), taxaCancelamento: calc.devidoDiarista };
+      await acertarCancelamento(a, calc.reembolsoCliente, calc.devidoDiarista, 'cancelamento');
       await dep.atendimentos.salvar(cancelado);
       await dep.notificador.enviar({ para: a.diaristaId, canal: 'whatsapp', texto: 'Um atendimento foi cancelado pelo cliente.' });
       return { ...cancelado, ...calc };
+    },
+
+    /** A profissional desiste de um atendimento aceito: o cliente recebe tudo de volta (RF04). */
+    async cancelarPelaDiarista({ atendimentoId, diaristaId, motivo }) {
+      const a = await daDiarista(atendimentoId, diaristaId);
+      const cancelado = cancelarPelaDiarista(a, dep.relogio.agora(), motivo, parametros);
+      await acertarCancelamento(a, a.pacoteId ? 0 : a.valores.totalCliente, 0, 'cancelamento-profissional');
+      await dep.atendimentos.salvar(cancelado);
+      const nome = (await dep.diaristas.obter(a.diaristaId))?.nome ?? 'A profissional';
+      await dep.notificador.enviar({ para: a.clienteId, canal: 'whatsapp',
+        texto: `${nome} cancelou o atendimento de ${chaveDia(a.inicio).split('-').reverse().join('/')}. ${a.pacoteId ? 'O atendimento volta para o saldo do seu pacote.' : 'Você recebe tudo de volta.'} No app, veja quem está livre no mesmo dia.` });
+      if (cancelado.cancelamento.tardio) {
+        await dep.notificador.enviar({ para: 'operacao', canal: 'email', texto: `Cancelamento da profissional com menos de ${parametros.cancelamento.horasGratuitas}h: atendimento ${a.id}.` });
+      }
+      return cancelado;
+    },
+
+    /** O cliente registra que a profissional não veio: reembolso integral e falta registrada (RF04). */
+    async registrarFaltaDaDiarista({ atendimentoId, clienteId }) {
+      const a = await doCliente(atendimentoId, clienteId);
+      const agora = dep.relogio.agora();
+      const cancelado = registrarFalta(a, agora);
+      const reembolso = a.pacoteId ? 0 : a.valores.totalCliente;
+      await acertarCancelamento(a, reembolso, 0, 'falta-profissional');
+      await dep.atendimentos.salvar(cancelado);
+      if (dep.ocorrencias) {
+        const o = novaOcorrencia({ id: dep.ids.novo(), atendimentoId: a.id, tipo: 'falta_diarista', gravidade: 'moderada', abertoPor: 'cliente',
+          descricao: 'A profissional não compareceu (registrado pelo cliente no app).', abertaEm: agora });
+        await dep.ocorrencias.salvar(resolverOcorrencia(o, { agora, totalPago: a.valores.totalCliente, reembolso,
+          resolucao: a.pacoteId ? 'Automático: o atendimento voltou ao saldo do pacote.' : 'Automático: reembolso integral ao cliente.' }));
+      }
+      await dep.notificador.enviar({ para: a.diaristaId, canal: 'whatsapp', texto: 'O cliente registrou que você não compareceu ao atendimento de hoje. Se não foi isso, fale com a operação.' });
+      await dep.notificador.enviar({ para: 'operacao', canal: 'email', texto: `Falta da profissional registrada no atendimento ${a.id}.` });
+      return cancelado;
+    },
+
+    /** A profissional registra que ninguém abriu: ela recebe a parte da política; o resto volta ao cliente (RF04). */
+    async registrarAusenciaDoCliente({ atendimentoId, diaristaId }) {
+      const a = await daDiarista(atendimentoId, diaristaId);
+      const cancelado = registrarAusencia(a, dep.relogio.agora(), parametros);
+      await acertarCancelamento(a, a.valores.totalCliente - cancelado.taxaCancelamento, cancelado.taxaCancelamento, 'ausencia-cliente');
+      await dep.atendimentos.salvar(cancelado);
+      await dep.notificador.enviar({ para: a.clienteId, canal: 'whatsapp',
+        texto: 'A profissional chegou e registrou que não havia ninguém no local. Ela recebe parte do valor; o resto volta para você. Se não foi isso, peça ajuda no app.' });
+      await dep.notificador.enviar({ para: 'operacao', canal: 'email', texto: `Ausência do cliente registrada no atendimento ${a.id}.` });
+      return cancelado;
+    },
+
+    /** Atendimentos cancelados pela profissional (ou com falta) com sugestões de substituta (RF05). */
+    async substituicoesPendentes({ clienteId }) {
+      const agora = dep.relogio.agora();
+      const saida = [];
+      for (const a of (await dep.atendimentos.listarPorCliente(clienteId)).filter((x) => substituicaoAberta(x, agora))) {
+        saida.push({ id: a.id, inicio: a.inicio, horaInicio: a.horaInicio, horaFim: a.horaFim, duracao: a.duracao,
+          motivo: CANCELADO_POR[a.cancelamento.por], com: (await dep.diaristas.obter(a.diaristaId))?.nome ?? '?',
+          pacote: Boolean(a.pacoteId), sugestoes: await sugestoesPara(a) });
+      }
+      return saida;
+    },
+
+    /** O cliente escolhe a substituta: vira um pedido novo, que ela precisa aceitar (RF05). */
+    async pedirSubstituta({ atendimentoId, clienteId, diaristaId }) {
+      const a = await doCliente(atendimentoId, clienteId);
+      if (!substituicaoAberta(a, dep.relogio.agora())) throw new RegraDeNegocioViolada('SEM_SUBSTITUICAO', 'Não há substituição pendente para este atendimento.');
+      const sugestao = (await sugestoesPara(a)).find((x) => x.id === diaristaId);
+      if (!sugestao) throw new RegraDeNegocioViolada('INDISPONIVEL', 'Esta profissional não está mais livre nesse horário.');
+      const d = await dep.diaristas.obter(diaristaId);
+      const escopo = escopoParaSubstituta(a, d);
+      const local = await dep.locais.obter(a.id);
+      const novo = await casos.solicitarReserva({
+        clienteId, diaristaId, data: chaveDia(a.inicio), horaInicio: sugestao.horaInicio, duracao: a.duracao, modalidade: 'avulso',
+        metodo: a.metodo, observacoes: a.observacoes, imovel: a.imovel ?? undefined, tarefas: escopo.tarefas, materiais: escopo.materiais,
+        instrucoes: local?.instrucoes ?? '',
+      });
+      await dep.atendimentos.salvar({ ...a, substitutoId: novo.id });
+      return novo;
+    },
+
+    async recusarSubstituicao({ atendimentoId, clienteId }) {
+      const a = await doCliente(atendimentoId, clienteId);
+      if (!substituicaoAberta(a, dep.relogio.agora())) throw new RegraDeNegocioViolada('SEM_SUBSTITUICAO', 'Não há substituição pendente para este atendimento.');
+      await dep.atendimentos.salvar({ ...a, substituicaoRecusada: true });
+      return { ok: true };
     },
 
     /** Compra explícita do pacote: paga de uma vez, preço travado, validade a partir de hoje. */

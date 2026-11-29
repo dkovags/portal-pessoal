@@ -78,6 +78,8 @@ export function gerarDadosFicticios(hoje) {
       valores, metodo: 'pix', observacoes: '', codigoConfirmacao: '4821', status, pacoteId: null, taxaCancelamento: 0,
       politicaCancelamento: { ...PARAMETROS_PADRAO.cancelamento },
       imovel: { ...clientePorId[clienteId].imovel }, tarefas: d.tarefas.slice(0, 2), materiais: 'cliente', repasse: null,
+      cancelamento: status === STATUS.CANCELADO ? { por: 'cliente', em: somarDias(inicio, -2), motivo: '', tardio: false } : null,
+      substitutoId: null, substituicaoRecusada: false,
       ...(status === STATUS.CONCLUIDO ? { concluidoEm: fim, autorizacao: `sim-hist-${n}`,
         repasse: { status: 'liberado', liberarEm: depoisDoPrazo, decididoEm: depoisDoPrazo, origem: 'prazo' } } : {}) };
   };

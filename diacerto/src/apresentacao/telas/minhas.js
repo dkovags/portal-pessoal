@@ -2,6 +2,7 @@ import { html } from '../html.js';
 import { avatar, CORES, icone } from '../componentes.js';
 import { dataLonga, dataCurta, horario, moeda, quando } from '../formatos.js';
 import { TIPOS_OCORRENCIA, LIMITE_INSTRUCOES } from '../../dominio/index.js';
+import { chaveDia } from '../../aplicacao/datas.js';
 
 const MOTIVOS_CONTESTACAO = ['qualidade', 'dano', 'atraso', 'seguranca', 'outro'];
 import { erro, formAvaliacao, ligarAvaliacoes } from '../componentes.js';
@@ -11,10 +12,23 @@ export async function telaMinhas(ctx) {
   const e = ctx.estado('minhas', { cancelar: null, previa: null, erro: '', ok: '', notaBaixa: null, contestar: null });
   const pendentes = await ctx.casos.pendentesDeAvaliacao({ clienteId: ctx.sessao.clienteId });
   const confirmar = await ctx.casos.conclusoesParaConfirmar({ clienteId: ctx.sessao.clienteId });
+  const substituir = await ctx.casos.substituicoesPendentes({ clienteId: ctx.sessao.clienteId });
   const proximo = lista.map((x) => x.proximo && { ...x.proximo, nome: x.diarista.nome, pacote: x.pacote }).filter(Boolean)
     .sort((a, b) => a.inicio - b.inicio)[0];
   return { html: html`
     <header class="topo entre"><h1 class="titulo">Minhas diaristas</h1><span class="linha"><a class="link-forte" href="#/pacotes">Pacotes</a><a class="link-forte" href="#/">Início</a></span></header>
+    ${substituir.map((x) => html`
+      <section class="cartao pilha-curta borda-forte" aria-label="Substituição">
+        <strong>${x.motivo}: ${x.com}, ${dataCurta(x.inicio)}</strong>
+        <span class="mudo pequeno">${x.pacote ? 'O atendimento voltou para o saldo do seu pacote.' : 'Você recebe tudo de volta.'} ${x.sugestoes.length ? 'Quer outra profissional no mesmo dia? Ela ainda precisa aceitar.' : 'Ninguém está livre nesse dia.'}</span>
+        ${x.sugestoes.map((g) => html`
+          <div class="cartao pilha-curta">
+            <div class="entre"><strong class="pequeno">${g.nome}</strong><span class="pequeno">${g.nota ? `★ ${String(g.nota).replace('.', ',')}` : 'Nova'}</span></div>
+            <span class="mudo mini">${horario(g.horaInicio, g.horaFim)} · ${g.modalidade === 'pacote' ? 'pelo seu pacote com ela' : moeda(g.totalCliente)}${g.faltam.length ? ` · não faz: ${g.faltam.join(', ')}` : ''}</span>
+            <button type="button" class="btn suave-btn" data-substituta="${x.id}" data-diarista="${g.id}">Pedir a ${g.nome.split(' ')[0]}</button>
+          </div>`)}
+        <button type="button" class="link-forte" data-dispensar="${x.id}">${x.sugestoes.length ? 'Não, obrigado' : 'Entendi'}</button>
+      </section>`)}
     ${confirmar.map((c) => html`
       <section class="cartao pilha-curta borda-forte" aria-label="Confirmar atendimento">
         <strong>${c.com} marcou o atendimento de ${dataCurta(c.inicio)} como concluído</strong>
@@ -62,6 +76,9 @@ export async function telaMinhas(ctx) {
             <a class="btn claro-btn" href="#/remarcar/${proximo.id}?diarista=${proximo.diaristaId}&amp;duracao=${proximo.duracao}">Remarcar</a>
             <button type="button" class="btn claro-btn" data-cancelar="${proximo.id}">Cancelar</button>
           </div>`}
+        ${proximo.status === 'aceito' && chaveDia(proximo.inicio) === chaveDia(ctx.agora()) ? html`
+          <button type="button" class="btn claro-btn" data-falta="${proximo.id}">A profissional não veio</button>
+          <span class="mini claro">Disponível 1 hora depois do horário marcado. Você recebe tudo de volta.</span>` : ''}
         <a class="link-claro centro-texto" href="#/ajuda?de=cliente&amp;atendimento=${proximo.id}">Falar com o suporte</a>
       </section>` : ''}
     ${e.ok ? html`<p class="ok" role="status">${e.ok}</p>` : ''}${erro(e.erro)}
@@ -100,6 +117,16 @@ export async function telaMinhas(ctx) {
       e.ok = 'Obrigado pela avaliação.'; e.notaBaixa = p.nota <= 2 ? p.atendimentoId : null;
     }));
     raiz.querySelector('[data-manter]')?.addEventListener('click', () => { e.cancelar = null; e.previa = null; ctx.redesenhar(); });
+    raiz.querySelector('[data-falta]')?.addEventListener('click', (ev) => {
+      const atendimentoId = ev.currentTarget.dataset.falta;
+      agir(async () => { await ctx.casos.registrarFaltaDaDiarista({ atendimentoId, clienteId: ctx.sessao.clienteId }); e.ok = 'Falta registrada. Você recebe tudo de volta.'; });
+    });
+    raiz.querySelectorAll('[data-substituta]').forEach((b) => b.addEventListener('click', () => agir(async () => {
+      const novo = await ctx.casos.pedirSubstituta({ atendimentoId: b.dataset.substituta, clienteId: ctx.sessao.clienteId, diaristaId: b.dataset.diarista });
+      e.ok = `Pedido enviado. Seu código de confirmação é ${novo.codigoConfirmacao}.`;
+    })));
+    raiz.querySelectorAll('[data-dispensar]').forEach((b) => b.addEventListener('click', () => agir(() =>
+      ctx.casos.recusarSubstituicao({ atendimentoId: b.dataset.dispensar, clienteId: ctx.sessao.clienteId }))));
     raiz.querySelectorAll('[data-confirmar-conclusao]').forEach((b) => b.addEventListener('click', () => agir(async () => {
       await ctx.casos.confirmarConclusao({ atendimentoId: b.dataset.confirmarConclusao, clienteId: ctx.sessao.clienteId });
       e.ok = 'Obrigado! O pagamento da profissional foi liberado.';

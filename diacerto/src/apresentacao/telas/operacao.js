@@ -1,7 +1,7 @@
 import { html } from '../html.js';
 import { erro } from '../componentes.js';
 import { moeda, dataCurta, horario } from '../formatos.js';
-import { TIPOS_OCORRENCIA, GRAVIDADES, ABERTO_POR, PAPEIS, REGIOES_PILOTO } from '../../dominio/index.js';
+import { TIPOS_OCORRENCIA, GRAVIDADES, ABERTO_POR, PAPEIS, REGIOES_PILOTO, CANCELADO_POR } from '../../dominio/index.js';
 import { abaParametros } from './parametros-operacao.js';
 
 const ABAS = [['cadastros', 'Cadastros'], ['atendimentos', 'Atendimentos'], ['ocorrencias', 'Ocorrências'], ['indicadores', 'Indicadores'], ['parametros', 'Parâmetros'], ['acessos', 'Acessos']];
@@ -61,6 +61,7 @@ async function abaAtendimentos(ctx, rota) {
         <a class="cartao pilha-curta" href="#/operacao/atendimento/${a.id}">
           <div class="entre"><strong class="pequeno">${dataCurta(a.inicio)} · ${horario(a.horaInicio, a.horaFim)}</strong><span class="etiqueta ${['cancelado', 'recusado'].includes(a.status) ? html`neutra` : ''}">${STATUS_AT[a.status]}</span></div>
           <span class="mudo pequeno">${a.clienteNome} com ${a.diaristaNome} · ${a.modalidade === 'pacote' ? 'pacote' : 'avulso'} · ${moeda(a.valores.totalCliente)}</span>
+          ${a.cancelamento ? html`<span class="mini mudo">${CANCELADO_POR[a.cancelamento.por]}${a.cancelamento.tardio ? ', em cima da hora' : ''}${a.substitutoId ? ' · substituído' : ''}</span>` : ''}
           ${a.ocorrencias ? html`<span class="mini desconto">${a.ocorrencias} ${a.ocorrencias === 1 ? 'ocorrência' : 'ocorrências'}</span>` : ''}
         </a>`)}
     </section>` };

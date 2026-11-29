@@ -13,3 +13,4 @@ export * from './documentos.js';
 export * from './pacote.js';
 export * from './local.js';
 export * from './escopo.js';
+export * from './cancelamento.js';
