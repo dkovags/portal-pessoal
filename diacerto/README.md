@@ -1,6 +1,7 @@
 # DiaCerto – protótipo do piloto
 
-Plataforma de contratação de diaristas, com piloto no Plano Piloto (Brasília). Publicado em
+Plataforma de contratação de diaristas, com piloto na região central de Brasília (Asa Norte, Noroeste, Asa Sul,
+Sudoeste, Cruzeiro, Lago Norte e Lago Sul) e em Águas Claras (`src/dominio/regioes.js`). Publicado em
 `pessoal.kovags.com/diacerto/` direto deste repositório, como o DizTudo.
 
 Há dois modos:
@@ -186,6 +187,8 @@ Os valores iniciais são hipóteses do piloto (`src/dominio/parametros.js`); os 
 na aba Parâmetros, e a versão em vigor fica em `diacerto.parametros`:
 
 - Comissão sobre o serviço*: 20% no avulso e 15% no pacote. Nunca incide sobre o transporte.
+- Transporte definido pela diarista: um valor padrão e, se quiser, um valor por região que atende. O cliente paga o da
+  região do endereço dele (travado no pacote), e o transporte vai inteiro para ela.
 - Taxa de serviço do cliente*: R$ 15 no avulso e R$ 12 no pacote.
 - Cupom custeado pela plataforma, limitado à receita dela; nunca reduz o que a diarista recebe. Não vale no pacote.
 - Pacote* de 4 atendimentos, desconto definido pela diarista (até 30%), validade de 3 meses.

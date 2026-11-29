@@ -121,7 +121,7 @@ export const EXATOS = {
 
 /** [padrão, troca]: frases com números, nomes e datas. */
 export const PADROES = [
-  [/^(\d+) (profissionais disponíveis|profissional disponível)\. Preço total por atendimento, já com transporte e taxa\.$/, (_, n) => `${n} ${plural(n, 'cleaner', 'cleaners')} available. Total price per visit, including transport and fee.`],
+  [/^(\d+) (profissionais disponíveis|profissional disponível)\. Preço total por atendimento, já com o transporte até o seu endereço e a taxa\.$/, (_, n) => `${n} ${plural(n, 'cleaner', 'cleaners')} available. Total price per visit, including transport to your address and fee.`],
   [/^(Nova no DiaCerto|[\d,]+) · (\d+) atendimentos? · (\d+) anos$/, (_, nota, n, a) => `${nota === 'Nova no DiaCerto' ? 'New on DiaCerto' : decimal(nota)} · ${n} ${plural(n, 'visit', 'visits')} · ${a} years`],
   [/^([\d,]+) em (\d+) atendimentos? · (\d+) anos de experiência$/, (_, nota, n, a) => `${decimal(nota)} in ${n} ${plural(n, 'visit', 'visits')} · ${a} years of experience`],
   [/^Nova no DiaCerto · (\d+) anos de experiência$/, (_, a) => `New on DiaCerto · ${a} years of experience`],

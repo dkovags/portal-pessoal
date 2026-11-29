@@ -43,6 +43,7 @@
     "src/dominio/parametros.js",
     "src/dominio/precificacao.js",
     "src/dominio/recorrencia.js",
+    "src/dominio/regioes.js",
     "src/dominio/regras.js",
     "src/dominio/regulamento.js",
     "src/dominio/titular.js",

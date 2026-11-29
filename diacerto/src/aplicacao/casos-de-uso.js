@@ -1,5 +1,5 @@
 import {
-  calcularAtendimento, filtrarBusca, validarPrecosDaDiarista, verificarLimiteSemanal, verificarJanela,
+  calcularAtendimento, transporteParaRegiao, normalizarTransportePorRegiao, filtrarBusca, validarPrecosDaDiarista, verificarLimiteSemanal, verificarJanela,
   calcularCancelamentoPeloCliente, novoAtendimento, mudarStatus, confirmarChegada, remarcarAtendimento,
   novoPacote, situacaoDoPacote, encerrarPacote as fecharPacote, aplicarParametros,
   novoLocal, normalizarInstrucoes, localVisivelParaDiarista, instrucoesEditaveis, novoImovel, novoEscopo,
@@ -147,15 +147,22 @@ function montarCasos(dep) {
   /** RF09: dias abertos de verdade (semana padrão, dias avulsos, folgas e pausa). */
   const agendaDe = (d) => agendaEfetiva(d, dep.relogio.agora());
 
+  /** Região do endereço: a do cadastro do cliente, se houver, senão a informada (busca). */
+  async function regiaoDe({ clienteId, regiao } = {}) {
+    const c = clienteId ? await dep.clientes.obter(clienteId) : null;
+    return c?.regiao ?? regiao;
+  }
+
   async function doCliente(atendimentoId, clienteId) {
     const a = await dep.atendimentos.obter(atendimentoId);
     if (!a || a.clienteId !== clienteId) throw new RegraDeNegocioViolada('NAO_ENCONTRADO', 'Atendimento não encontrado.');
     return a;
   }
 
-  function precoDe(diarista, duracao, modalidade, cupom = 0) {
+  /** Preço para um endereço na região informada (o transporte pode variar por região). */
+  function precoDe(diarista, duracao, modalidade, cupom = 0, regiao = undefined) {
     return calcularAtendimento({
-      servico: diarista.precos[duracao], transporte: diarista.precos.transporte,
+      servico: diarista.precos[duracao], transporte: transporteParaRegiao(diarista.precos, regiao),
       modalidade, descontoPacote: diarista.precos.descontoPacote, cupom,
     }, parametros);
   }
@@ -194,13 +201,13 @@ function montarCasos(dep) {
     return lista.filter((a) => a.status === STATUS.CONCLUIDO).length;
   }
 
-  function resumo(diarista, concluidos, duracao) {
+  function resumo(diarista, concluidos, duracao, regiao) {
     return {
       id: diarista.id, nome: diarista.nome, iniciais: diarista.iniciais,
       nota: media(diarista.avaliacoes), atendimentos: concluidos,
       anosExperiencia: diarista.anosExperiencia, tarefas: diarista.tarefas, regioes: diarista.regioes,
       verificada: Boolean(diarista.verificacao), duracao, horas: HORAS[duracao],
-      totalAvulso: precoDe(diarista, duracao, 'avulso').totalCliente, levaMateriais: Boolean(diarista.levaMateriais),
+      totalAvulso: precoDe(diarista, duracao, 'avulso', 0, regiao).totalCliente, levaMateriais: Boolean(diarista.levaMateriais),
     };
   }
 
@@ -219,6 +226,7 @@ function montarCasos(dep) {
     /** @param {{regiao?:string, data?:string, duracao?:'diaria'|'meiaDiaria'|'todas', tarefas?:string[], precoMax?:number, notaMin?:number, levaMateriais?:boolean, ordem?:string}} f */
     async buscarProfissionais(f = {}) {
       const lista = await dep.diaristas.listar({ regiao: f.regiao });
+      const regiaoDoPreco = await regiaoDe({ clienteId: f.clienteId, regiao: f.regiao }); // transporte até o endereço do cliente
       const duracoes = f.duracao && f.duracao !== 'todas' ? [f.duracao] : ['diaria', 'meiaDiaria'];
       const saida = [];
       for (const d of lista) {
@@ -231,19 +239,21 @@ function montarCasos(dep) {
           duracao = duracoes.find((du) => janela.fim - janela.inicio >= HORAS[du] + (du === 'diaria' ? 1 : 0));
           if (!duracao) continue;
         }
-        saida.push(resumo(d, await concluidosCom(d.id), duracao));
+        saida.push(resumo(d, await concluidosCom(d.id), duracao, regiaoDoPreco));
       }
       return filtrarBusca(saida, f);
     },
 
-    async obterPerfil(diaristaId, duracao = 'diaria') {
+    /** @param {{clienteId?:string, regiao?:string}} [onde] região do endereço do cliente (preço do transporte) */
+    async obterPerfil(diaristaId, duracao = 'diaria', onde = {}) {
       const d = await dep.diaristas.obter(diaristaId);
       if (!d) throw new RegraDeNegocioViolada('NAO_ENCONTRADA', 'Profissional não encontrada.');
+      const regiao = await regiaoDe(onde);
       return {
-        ...resumo(d, await concluidosCom(d.id), duracao),
+        ...resumo(d, await concluidosCom(d.id), duracao, regiao), regiaoDoPreco: regiao ?? null,
         naoFaz: d.naoFaz, verificacao: d.verificacao, avaliacoes: d.avaliacoes, levaMateriais: Boolean(d.levaMateriais),
-        avulso: precoDe(d, duracao, 'avulso'),
-        pacote: { ...precoDe(d, duracao, 'pacote'), quantidade: parametros.pacote.quantidade,
+        avulso: precoDe(d, duracao, 'avulso', 0, regiao),
+        pacote: { ...precoDe(d, duracao, 'pacote', 0, regiao), quantidade: parametros.pacote.quantidade,
           validadeMeses: parametros.pacote.validadeMeses, desconto: d.precos.descontoPacote },
         proximosHorarios: await horariosLivres(d, 6),
       };
@@ -267,7 +277,8 @@ function montarCasos(dep) {
           clienteId ? dep.atendimentos.listarPorCliente(clienteId) : [], dep.atendimentos.listarTodos()]);
         desconto = validarUsoDoCupom(cupom, { clienteId, agora: dep.relogio.agora(), doCliente, todos });
       }
-      return { modalidade: 'avulso', pacoteAtivo: null, valores: precoDe(d, duracao, 'avulso', desconto), politicaCancelamento,
+      const regiao = await regiaoDe({ clienteId });
+      return { modalidade: 'avulso', pacoteAtivo: null, valores: precoDe(d, duracao, 'avulso', desconto, regiao), politicaCancelamento,
         cupomCodigo: desconto ? cupomCodigo : null };
     },
 
@@ -550,7 +561,7 @@ function montarCasos(dep) {
       if (await pacoteDisponivel(clienteId, diaristaId, duracao)) {
         throw new RegraDeNegocioViolada('PACOTE_ATIVO', 'Você já tem um pacote com saldo com esta profissional. Use esse antes de comprar outro.');
       }
-      const pacote = novoPacote({ id: dep.ids.novo(), clienteId, diaristaId, duracao, precos: d.precos, metodo, agora: dep.relogio.agora() }, parametros);
+      const pacote = novoPacote({ id: dep.ids.novo(), clienteId, diaristaId, duracao, precos: d.precos, regiao: c?.regiao, metodo, agora: dep.relogio.agora() }, parametros);
       const { autorizacao } = await dep.pagamento.autorizar({ pacoteId: pacote.id, valor: pacote.totalPago, metodo: pacote.metodo });
       const comprado = { ...pacote, autorizacao };
       await dep.pacotes.salvar(comprado);
@@ -695,10 +706,11 @@ function montarCasos(dep) {
       return local;
     },
 
-    async atualizarPrecos(diaristaId, precos) {
+    async atualizarPrecos(diaristaId, entrada) {
       const d = await dep.diaristas.obter(diaristaId);
+      const precos = { ...entrada, transportePorRegiao: normalizarTransportePorRegiao(entrada.transportePorRegiao, d.regioes, entrada.transporte) };
       validarPrecosDaDiarista(precos, parametros);
-      await dep.diaristas.salvar({ ...d, precos: { ...precos } });
+      await dep.diaristas.salvar({ ...d, precos });
       return { avulso: precoDe({ ...d, precos }, 'diaria', 'avulso'), pacote: precoDe({ ...d, precos }, 'diaria', 'pacote') };
     },
 

@@ -5,7 +5,7 @@ import { moeda, nota, percentual } from '../formatos.js';
 export async function telaPerfil(ctx, rota) {
   const id = rota.params[0];
   const duracao = rota.query.duracao ?? 'diaria';
-  const p = await ctx.casos.obterPerfil(id, duracao);
+  const p = await ctx.casos.obterPerfil(id, duracao, { clienteId: ctx.sessao.clienteId ?? undefined, regiao: rota.query.regiao });
   const sim = await ctx.casos.simularReserva({ diaristaId: id, clienteId: ctx.sessao.clienteId, duracao });
   const pacote = sim.pacoteAtivo; // pacote com saldo com esta profissional, nesta duração
   const reservar = (modalidade) => '#/reserva/' + id + '?' + new URLSearchParams({ duracao, modalidade, data: rota.query.data ?? '' });
@@ -43,7 +43,7 @@ export async function telaPerfil(ctx, rota) {
         ${pacote ? html`<p class="mudo mini">Enquanto o pacote tiver saldo, os atendimentos de ${p.horas} horas com a ${p.nome.split(' ')[0]} saem dele, sem cobrança nova.</p>` : html`
           <div class="opcao">
             <span class="entre"><strong>Atendimento avulso</strong><strong>${moeda(p.avulso.totalCliente)}</strong></span>
-            <span class="mudo mini">${p.horas} horas. Serviço ${moeda(p.avulso.servico)}, transporte ${moeda(p.avulso.transporte)}, taxa DiaCerto ${moeda(p.avulso.taxaCliente)}. Você só paga depois que ela aceita.</span>
+            <span class="mudo mini">${p.horas} horas. Serviço ${moeda(p.avulso.servico)}, transporte ${moeda(p.avulso.transporte)}${p.regiaoDoPreco ? ` (${p.regiaoDoPreco})` : ''}, taxa DiaCerto ${moeda(p.avulso.taxaCliente)}. Você só paga depois que ela aceita.</span>
             <a class="btn suave-btn" href="${reservar('avulso')}">Escolher data e horário</a>
           </div>`}
         ${pacote ? '' : html`

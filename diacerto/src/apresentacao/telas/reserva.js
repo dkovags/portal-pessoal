@@ -8,7 +8,7 @@ const HORAS = { diaria: 9, meiaDiaria: 4 }; // diária: 8h de serviço + 1h de i
 export async function telaReserva(ctx, rota) {
   const id = rota.params[0];
   const duracao = rota.query.duracao ?? 'diaria';
-  const perfil = await ctx.casos.obterPerfil(id, duracao);
+  const perfil = await ctx.casos.obterPerfil(id, duracao, { clienteId: ctx.sessao.clienteId ?? undefined, regiao: rota.query.regiao });
   const dados = await ctx.casos.meusDados({ clienteId: ctx.sessao.clienteId });
   const meus = await ctx.casos.meusCupons({ clienteId: ctx.sessao.clienteId });
   const sugerido = meus.usaveis[0]?.codigo ?? '';

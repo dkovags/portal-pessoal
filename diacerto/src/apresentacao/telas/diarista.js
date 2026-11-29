@@ -5,6 +5,7 @@ import { moeda, dataCurta, dataLonga, horario, percentual, lerReais, quando, des
 import { chaveDia } from '../../aplicacao/datas.js';
 import { DIAS_DA_SEMANA } from '../../dominio/index.js';
 import { blocoMedidas, ligarMedidas } from './medidas.js';
+import { camposTransportePorRegiao, lerTransportePorRegiao } from './transporte-regiao.js';
 
 const ABAS = [['pedidos', 'Pedidos'], ['agenda', 'Agenda'], ['recebimentos', 'Ganhos'], ['precos', 'Preços']];
 
@@ -147,7 +148,7 @@ export async function telaDiarista(ctx, rota) {
         ${painel.emAnalise.map((a) => html`<div class="cartao entre pequeno"><span>${dataCurta(a.inicio)} · ${a.clienteNome}<span class="mudo mini bloco">O cliente relatou um problema. A operação ouve você antes de decidir.</span></span><strong>${moeda(a.valores.recebeDiarista)}</strong></div>`)}` : ''}
       ${painel.ultimosRecebimentos.length ? html`<h2 class="subtitulo">Últimos repasses</h2>` : ''}
       ${painel.ultimosRecebimentos.map((a) => html`<div class="cartao entre pequeno"><span>${dataCurta(a.inicio)} · ${a.clienteNome}${a.modalidade === 'pacote' ? ' (pacote)' : ''}</span><strong>${moeda(a.valores.recebeDiarista)}</strong></div>`)}
-      <p class="mudo mini">Avulso: o DiaCerto fica com ${percentual(painel.comissao.avulso)} do serviço. Pacote: ${percentual(painel.comissao.pacote)}. O transporte é todo seu. Cada atendimento guarda os percentuais da época em que foi contratado.</p>`,
+      <p class="mudo mini">Avulso: o DiaCerto fica com ${percentual(painel.comissao.avulso)} do serviço. Pacote: ${percentual(painel.comissao.pacote)}. O transporte é todo seu e pode variar por região. Cada atendimento guarda os percentuais da época em que foi contratado.</p>`,
 
     precos: () => {
       const p = painel.diarista.precos;
@@ -155,7 +156,8 @@ export async function telaDiarista(ctx, rota) {
         <form class="pilha-curta" data-precos>
           <label>Diária de 8 horas<input name="diaria" inputmode="decimal" value="${(p.diaria / 100).toFixed(2).replace('.', ',')}"></label>
           <label>Meia diária de 4 horas<input name="meiaDiaria" inputmode="decimal" value="${(p.meiaDiaria / 100).toFixed(2).replace('.', ',')}"></label>
-          <label>Transporte<input name="transporte" inputmode="decimal" value="${(p.transporte / 100).toFixed(2).replace('.', ',')}"></label>
+          <label>Transporte padrão<input name="transporte" inputmode="decimal" value="${(p.transporte / 100).toFixed(2).replace('.', ',')}"></label>
+          ${camposTransportePorRegiao(painel.diarista.regioes, p)}
           <label>Desconto no pacote de ${painel.pacote.quantidade} (%)<input name="descontoPacote" inputmode="numeric" value="${Math.round(p.descontoPacote * 100)}"></label>
           <p class="mudo mini">Com esses valores, você recebe ${moeda(painel.simulacao.avulso.recebeDiarista)} por diária avulsa e ${moeda(painel.simulacao.pacote.recebeDiarista)} por diária no pacote (desconto de ${percentual(p.descontoPacote)}). Mínimo: diária ${moeda(painel.piso.diaria)}, meia diária ${moeda(painel.piso.meiaDiaria)}. Desconto do pacote até ${percentual(painel.pacote.descontoMaximo)}.</p>
           ${erro(e.erro)}${e.okPrecos ? html`<p class="ok" role="status">${e.okPrecos}</p>` : ''}
@@ -249,7 +251,8 @@ export async function telaDiarista(ctx, rota) {
         agir(async () => {
           await ctx.casos.atualizarPrecos(id, {
             diaria: lerReais(f.get('diaria')), meiaDiaria: lerReais(f.get('meiaDiaria')),
-            transporte: lerReais(f.get('transporte')), descontoPacote: Number(f.get('descontoPacote')) / 100,
+            transporte: lerReais(f.get('transporte')), transportePorRegiao: lerTransportePorRegiao(f, painel.diarista.regioes),
+            descontoPacote: Number(f.get('descontoPacote')) / 100,
           });
           e.okPrecos = 'Preços salvos.';
         });

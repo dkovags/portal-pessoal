@@ -1,6 +1,7 @@
 import { html } from '../html.js';
 import { cabecalho, erro } from '../componentes.js';
 import { moeda, lerReais, percentual } from '../formatos.js';
+import { camposTransportePorRegiao, lerTransportePorRegiao } from './transporte-regiao.js';
 import {
   ITENS_VERIFICACAO, TAREFAS_CATALOGO, REGIOES_PILOTO, calcularAtendimento, aplicarParametros, PARAMETROS_PADRAO,
 } from '../../dominio/index.js';
@@ -61,9 +62,10 @@ export async function telaCadastro(ctx, rota) {
       <div class="grade2">
         <label>Diária de 8 horas (R$)<input name="diaria" inputmode="decimal" value="${reaisCampo(c.precos.diaria)}"></label>
         <label>Meia diária de 4 horas (R$)<input name="meiaDiaria" inputmode="decimal" value="${reaisCampo(c.precos.meiaDiaria)}"></label>
-        <label>Transporte (R$)<input name="transporte" inputmode="decimal" value="${reaisCampo(c.precos.transporte)}"></label>
+        <label>Transporte padrão (R$)<input name="transporte" inputmode="decimal" value="${reaisCampo(c.precos.transporte)}"></label>
         <label>Desconto no pacote (%)<input name="descontoPacote" inputmode="numeric" value="${Math.round(c.precos.descontoPacote * 100)}"></label>
       </div>
+      ${camposTransportePorRegiao(c.regioes, c.precos)}
       <p class="mudo mini">Mínimo: diária ${moeda(parametros.piso.diaria)} e meia diária ${moeda(parametros.piso.meiaDiaria)}. Desconto do pacote até ${percentual(parametros.pacote.descontoMaximo)}. Comissão do DiaCerto: ${percentual(parametros.comissao.avulso)} no avulso e ${percentual(parametros.comissao.pacote)} no pacote.</p>
       ${sim ? html`<div class="cartao suave pilha-curta pequeno">
         <div class="entre"><span>Recebe na diária avulsa</span><strong>${moeda(sim.avulso.recebeDiarista)}</strong></div>
@@ -137,7 +139,7 @@ export async function telaCadastro(ctx, rota) {
         const alteracoes = {
           1: () => ({ nome: f.get('nome'), email: String(f.get('email') ?? '').trim() || null, celular: String(f.get('celular')).replace(/\D/g, ''), anosExperiencia: Number(f.get('anosExperiencia')) || 0, regioes: f.getAll('regioes') }),
           2: () => ({ tarefas: f.getAll('tarefas'), naoFaz: String(f.get('naoFaz')).trim() }),
-          3: () => ({ precos: { diaria: lerReais(f.get('diaria')) || 0, meiaDiaria: lerReais(f.get('meiaDiaria')) || 0, transporte: lerReais(f.get('transporte')) || 0, descontoPacote: (Number(f.get('descontoPacote')) || 0) / 100 } }),
+          3: () => ({ precos: { diaria: lerReais(f.get('diaria')) || 0, meiaDiaria: lerReais(f.get('meiaDiaria')) || 0, transporte: lerReais(f.get('transporte')) || 0, transportePorRegiao: lerTransportePorRegiao(f, c.regioes), descontoPacote: (Number(f.get('descontoPacote')) || 0) / 100 } }),
           4: () => ({ agenda: { diasDaSemana: f.getAll('dias').map(Number), inicio: Number(f.get('inicio')), fim: Number(f.get('fim')) } }),
           5: () => ({ verificacao: Object.fromEntries(ITENS_VERIFICACAO.map((i) => [i.id, f.get(i.id) ?? 'pendente'])) }),
         }[passo];

@@ -33,7 +33,9 @@ create table diacerto.diaristas (
   leva_materiais boolean not null default false,
   agenda_semanal jsonb not null default '{}',
   folgas text[] not null default '{}',
-  pausado_ate date
+  pausado_ate date,
+  transporte_por_regiao jsonb not null default '{}'
+    constraint diaristas_transporte_por_regiao_check check (jsonb_typeof(transporte_por_regiao) = 'object')
 );
 
 create table diacerto.disponibilidade (
@@ -181,6 +183,8 @@ create table diacerto.candidaturas (
   diarista_id text references diacerto.diaristas(id),
   criada_em timestamptz not null default now(),
   email text check (email = lower(email)),
+  transporte_por_regiao jsonb not null default '{}'
+    constraint candidaturas_transporte_por_regiao_check check (jsonb_typeof(transporte_por_regiao) = 'object'),
   check (status <> 'aprovada' or (diarista_id is not null and aceite_conduta_em is not null))
 );
 
