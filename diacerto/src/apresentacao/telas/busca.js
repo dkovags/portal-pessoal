@@ -11,7 +11,7 @@ export async function telaBusca(ctx, rota) {
   const regiao = q.regiao ?? 'Asa Norte';
   const duracao = q.duracao ?? 'todas';
   const data = q.data ?? '';
-  const lista = await ctx.casos.buscarProfissionais({ regiao, data: data || undefined, duracao });
+  const lista = await ctx.casos.buscarProfissionais({ regiao, data: data || undefined, duracao, clienteId: ctx.sessao.clienteId });
   const hoje = ctx.agora();
   const dias = Array.from({ length: 14 }, (_, i) => { const d = new Date(hoje); d.setDate(d.getDate() + i + 1); return chaveDia(d); });
   const montar = (mudanca) => '#/busca?' + new URLSearchParams({ regiao, duracao, data, ...mudanca }).toString();

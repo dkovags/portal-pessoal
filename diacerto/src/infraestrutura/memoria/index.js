@@ -1,7 +1,7 @@
 import { gerarDadosFicticios } from './dados-ficticios.js';
 import {
   repositorioDiaristasEmMemoria, repositorioClientesEmMemoria, repositorioAtendimentosEmMemoria,
-  repositorioPacotesEmMemoria, repositorioCuponsEmMemoria, repositorioRecorrenciasEmMemoria, repositorioInteressesEmMemoria, repositorioCandidaturasEmMemoria, repositorioOcorrenciasEmMemoria, repositorioPerfisEmMemoria, repositorioAvaliacoesEmMemoria,
+  repositorioPacotesEmMemoria, repositorioCuponsEmMemoria, repositorioRecorrenciasEmMemoria, repositorioMedidasEmMemoria, repositorioBloqueiosEmMemoria, repositorioAuditoriaEmMemoria, repositorioInteressesEmMemoria, repositorioCandidaturasEmMemoria, repositorioOcorrenciasEmMemoria, repositorioPerfisEmMemoria, repositorioAvaliacoesEmMemoria,
   repositorioAceitesEmMemoria, repositorioParametrosEmMemoria, repositorioLocaisEmMemoria,
 } from './repositorios.js';
 import { pagamentoSimulado, notificadorSimulado, relogio as criarRelogio, geradorDeIds } from './servicos.js';
@@ -23,6 +23,9 @@ export function criarInfraestruturaEmMemoria(op = {}) {
     cupons: repositorioCuponsEmMemoria(dados.cupons),
     interesses: repositorioInteressesEmMemoria(),
     recorrencias: repositorioRecorrenciasEmMemoria(dados.recorrencias),
+    medidas: repositorioMedidasEmMemoria(),
+    bloqueios: repositorioBloqueiosEmMemoria(),
+    auditoria: repositorioAuditoriaEmMemoria(),
     candidaturas: repositorioCandidaturasEmMemoria(dados.candidaturas),
     ocorrencias: repositorioOcorrenciasEmMemoria(dados.ocorrencias),
     perfis: repositorioPerfisEmMemoria(dados.perfis),

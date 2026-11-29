@@ -1,5 +1,6 @@
 // Raiz de composição: único ponto que conhece a implementação concreta da infraestrutura.
 import { criarCasosDeUso } from '../aplicacao/casos-de-uso.js';
+import { comAuditoria } from '../aplicacao/auditoria.js';
 import { criarInfraestruturaEmMemoria } from '../infraestrutura/memoria/index.js';
 import { conectarLogin, CONFIG_SERVIDOR } from '../infraestrutura/api/login.js';
 import { clienteApi } from '../infraestrutura/api/casos-remotos.js';
@@ -66,7 +67,7 @@ function mostrarDocumento(raiz, id, voltar) {
 export async function iniciar(raiz) {
   if (new URLSearchParams(location.search).has('demo')) {
     const infra = criarInfraestruturaEmMemoria();
-    return montarApp(raiz, criarCasosDeUso(infra), { modo: 'memoria', papel: 'operacao', aceitesPendentes: [], agora: () => infra.relogio.agora() });
+    return montarApp(raiz, comAuditoria(criarCasosDeUso(infra), infra, 'operacao@exemplo.com'), { modo: 'memoria', papel: 'operacao', aceitesPendentes: [], agora: () => infra.relogio.agora() });
   }
   const rota = lerRota();
   if (rota.nome === 'termos' && TEXTOS_LEGAIS[rota.params[0]]) {

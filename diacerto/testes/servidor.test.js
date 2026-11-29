@@ -274,3 +274,20 @@ test('api: endereço só depois do aceite; escopo no pedido; conclusão contesta
   const [cap] = await executorPsql(BANCO).consultar("select dados from diacerto.eventos where tipo = 'pagamento.captura' order by id desc limit 1");
   assert.equal(cap.dados.idempotencia, `repasse:${a.id}`);
 });
+
+test('postgres: medida, bloqueio e auditoria gravados; operação auditada pela API', { skip: pular }, async () => {
+  const motivo = 'Três cancelamentos com menos de 24h em novembro, contra o item 5 dos termos.';
+  const m = await corpo(await pedir('/casos/abrirMedida', { token: 'op@x.com', args: [{ pessoa: { tipo: 'diarista', id: 'd2' }, tipo: 'advertencia', motivo }] }));
+  assert.equal(m.status, 200);
+  assert.equal(m.resultado.abertaPor, 'op@x.com');
+  const minhas = (await corpo(await pedir('/casos/minhasMedidas', { token: 'marlene@x.com', args: [] }))).resultado;
+  assert.ok(!minhas.some((x) => x.id === m.resultado.id), 'a Marlene não vê a medida da Joana');
+  const [aud] = await executorPsql(BANCO).consultar("select autor, acao, alvo from diacerto.auditoria where acao = 'abrirMedida' order by id desc limit 1");
+  assert.deepEqual([aud.autor, aud.acao, aud.alvo], ['op@x.com', 'abrirMedida', 'd2']);
+  await casos.bloquearCliente({ diaristaId: 'd1', clienteId: 'c2' });
+  const busca = (await corpo(await pedir('/casos/buscarProfissionais', { token: 'ana@x.com', args: [{}] }))).resultado;
+  assert.ok(busca.some((d) => d.id === 'd1'), 'o bloqueio é só do Carlos');
+  await casos.desbloquearCliente({ diaristaId: 'd1', clienteId: 'c2' });
+  const trilha = (await corpo(await pedir('/casos/listarAuditoria', { token: 'op@x.com', args: [{}] }))).resultado;
+  assert.ok(trilha.length >= 1);
+});

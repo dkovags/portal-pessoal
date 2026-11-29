@@ -140,8 +140,12 @@ export function repositorioAvaliacoesEmMemoria(diaristas) {
   const porAtendimento = new Map();
   return {
     async doAtendimento(id) { const r = porAtendimento.get(id) ?? {}; return { doCliente: r.cliente ? clonar(r.cliente) : null, daDiarista: r.diarista ? clonar(r.diarista) : null }; },
+    async notasDoCliente(clienteId) {
+      return [...porAtendimento.values()].filter((r) => r.diarista && r.diaristaClienteId === clienteId).map((r) => r.diarista.nota);
+    },
     async salvar(av, ctx) {
-      porAtendimento.set(av.atendimentoId, { ...(porAtendimento.get(av.atendimentoId) ?? {}), [av.lado]: clonar(av) });
+      porAtendimento.set(av.atendimentoId, { ...(porAtendimento.get(av.atendimentoId) ?? {}), [av.lado]: clonar(av),
+        ...(av.lado === 'diarista' ? { diaristaClienteId: ctx.clienteId } : {}) });
       if (ctx.publica) {
         const d = await diaristas.obter(ctx.diaristaId);
         await diaristas.salvar({ ...d, avaliacoes: [ctx.publica, ...d.avaliacoes] });
@@ -158,5 +162,36 @@ export function repositorioRecorrenciasEmMemoria(iniciais = []) {
     async listarPorCliente(id) { return [...dados.values()].filter((r) => r.clienteId === id).map(clonar); },
     async listarAtivas() { return [...dados.values()].filter((r) => r.ativa).map(clonar); },
     async salvar(r) { dados.set(r.id, clonar(r)); },
+  };
+}
+
+/** @returns {import('../../aplicacao/portas.js').RepositorioMedidas} */
+export function repositorioMedidasEmMemoria(iniciais = []) {
+  const dados = new Map(iniciais.map((m) => [m.id, clonar(m)]));
+  return {
+    async obter(id) { return dados.has(id) ? clonar(dados.get(id)) : null; },
+    async listar() { return [...dados.values()].map(clonar); },
+    async daPessoa(tipo, id) { return [...dados.values()].filter((m) => m.pessoa.tipo === tipo && m.pessoa.id === id).map(clonar); },
+    async salvar(m) { dados.set(m.id, clonar(m)); },
+  };
+}
+
+/** @returns {import('../../aplicacao/portas.js').RepositorioBloqueios} */
+export function repositorioBloqueiosEmMemoria() {
+  let dados = [];
+  return {
+    async existe(d, c) { return dados.some((b) => b.diaristaId === d && b.clienteId === c); },
+    async daDiarista(d) { return dados.filter((b) => b.diaristaId === d).map(clonar); },
+    async salvar(b) { if (!dados.some((x) => x.diaristaId === b.diaristaId && x.clienteId === b.clienteId)) dados.push(clonar(b)); },
+    async remover(d, c) { dados = dados.filter((b) => !(b.diaristaId === d && b.clienteId === c)); },
+  };
+}
+
+/** @returns {import('../../aplicacao/portas.js').RepositorioAuditoria} */
+export function repositorioAuditoriaEmMemoria() {
+  const dados = [];
+  return {
+    async registrar(r) { dados.push(clonar({ ...r, id: dados.length + 1 })); },
+    async listar(limite) { return dados.slice().reverse().slice(0, limite).map(clonar); },
   };
 }

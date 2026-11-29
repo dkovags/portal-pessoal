@@ -30,7 +30,7 @@ const doAtendimento = async (dep, atendimentoId, campo, id) => {
 /** Regras por papel: recebem os argumentos e devolvem os argumentos que serão usados. */
 const REGRAS = {
   cliente: {
-    buscarProfissionais: (args) => args,
+    buscarProfissionais: ([f = {}], perfil) => [{ ...f, clienteId: perfil.clienteId }],
     obterPerfil: (args) => args,
     simularReserva: ([p = {}], perfil) => [{ ...p, clienteId: perfil.clienteId }],
     solicitarReserva: ([p = {}], perfil) => [{ ...p, clienteId: perfil.clienteId }],
@@ -48,6 +48,9 @@ const REGRAS = {
     registrarFaltaDaDiarista: ([p = {}], perfil) => [{ ...p, clienteId: perfil.clienteId }],
     meusCupons: (_, perfil) => [{ clienteId: perfil.clienteId }],
     criarRecorrencia: ([p = {}], perfil) => [{ ...p, clienteId: perfil.clienteId }],
+    minhasMedidas: (_, perfil) => [{ pessoa: { tipo: 'cliente', id: perfil.clienteId } }],
+    minhaRestricao: (_, perfil) => [{ pessoa: { tipo: 'cliente', id: perfil.clienteId } }],
+    manifestarMedida: ([p = {}], perfil) => [{ medidaId: p.medidaId, texto: p.texto, pessoa: { tipo: 'cliente', id: perfil.clienteId } }],
     minhasRecorrencias: (_, perfil) => [{ clienteId: perfil.clienteId }],
     encerrarRecorrencia: ([p = {}], perfil) => [{ ...p, clienteId: perfil.clienteId }],
     minhaIndicacao: (_, perfil) => [{ clienteId: perfil.clienteId }],
@@ -78,6 +81,12 @@ const REGRAS = {
     atualizarPreferencias: ([, prefs], perfil) => [perfil.diaristaId, prefs],
     cancelarPelaDiarista: ([p = {}], perfil) => [{ ...p, diaristaId: perfil.diaristaId }],
     definirAgendaSemanal: ([, semana], perfil) => [perfil.diaristaId, semana],
+    minhasMedidas: (_, perfil) => [{ pessoa: { tipo: 'diarista', id: perfil.diaristaId } }],
+    minhaRestricao: (_, perfil) => [{ pessoa: { tipo: 'diarista', id: perfil.diaristaId } }],
+    manifestarMedida: ([p = {}], perfil) => [{ medidaId: p.medidaId, texto: p.texto, pessoa: { tipo: 'diarista', id: perfil.diaristaId } }],
+    bloquearCliente: ([p = {}], perfil) => [{ clienteId: p.clienteId, diaristaId: perfil.diaristaId }],
+    desbloquearCliente: ([p = {}], perfil) => [{ clienteId: p.clienteId, diaristaId: perfil.diaristaId }],
+    meusBloqueios: (_, perfil) => [perfil.diaristaId],
     marcarFolga: ([, data, folga], perfil) => [perfil.diaristaId, data, folga],
     pausarPerfil: ([, ate], perfil) => [perfil.diaristaId, ate ?? null],
     responderSerie: ([p = {}], perfil) => [{ ...p, diaristaId: perfil.diaristaId }],
@@ -109,6 +118,7 @@ export async function autorizar(nome, args, perfil, dep, email = null) {
     // em nome de alguém é sempre de quem está logado
     if (nome === 'removerAcesso') return [args[0], perfil.email];
     if (nome === 'alterarParametros') return [{ ...(args[0] ?? {}), alteradoPor: perfil.email }];
+    if (nome === 'abrirMedida' || nome === 'decidirMedida') return [{ ...(args[0] ?? {}), autor: perfil.email }];
     if (nome === 'registrarAceites') return aceitarComoEuMesmo(args, perfil);
     if (nome === 'autocadastrarCliente') return SEM_PERFIL.autocadastrarCliente(args, perfil.email);
     return args;

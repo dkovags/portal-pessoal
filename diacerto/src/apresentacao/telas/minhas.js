@@ -3,6 +3,7 @@ import { avatar, CORES, icone } from '../componentes.js';
 import { dataLonga, dataCurta, horario, moeda, quando } from '../formatos.js';
 import { TIPOS_OCORRENCIA, LIMITE_INSTRUCOES, FREQUENCIAS, DIAS_DA_SEMANA } from '../../dominio/index.js';
 import { chaveDia } from '../../aplicacao/datas.js';
+import { blocoMedidas, ligarMedidas } from './medidas.js';
 
 const MOTIVOS_CONTESTACAO = ['qualidade', 'dano', 'atraso', 'seguranca', 'outro'];
 import { erro, formAvaliacao, ligarAvaliacoes } from '../componentes.js';
@@ -12,6 +13,8 @@ export async function telaMinhas(ctx) {
   const e = ctx.estado('minhas', { cancelar: null, previa: null, erro: '', ok: '', notaBaixa: null, contestar: null });
   const cupons = await ctx.casos.meusCupons({ clienteId: ctx.sessao.clienteId });
   const series = await ctx.casos.minhasRecorrencias({ clienteId: ctx.sessao.clienteId });
+  const pessoa = { tipo: 'cliente', id: ctx.sessao.clienteId };
+  const [medidas, restricao] = await Promise.all([ctx.casos.minhasMedidas({ pessoa }), ctx.casos.minhaRestricao({ pessoa })]);
   const pendentes = await ctx.casos.pendentesDeAvaliacao({ clienteId: ctx.sessao.clienteId });
   const confirmar = await ctx.casos.conclusoesParaConfirmar({ clienteId: ctx.sessao.clienteId });
   const substituir = await ctx.casos.substituicoesPendentes({ clienteId: ctx.sessao.clienteId });
@@ -19,6 +22,7 @@ export async function telaMinhas(ctx) {
     .sort((a, b) => a.inicio - b.inicio)[0];
   return { html: html`
     <header class="topo entre"><h1 class="titulo">Minhas diaristas</h1><span class="linha"><a class="link-forte" href="#/pacotes">Pacotes</a><a class="link-forte" href="#/">Início</a></span></header>
+    ${blocoMedidas(medidas, restricao, ctx.agora())}
     ${substituir.map((x) => html`
       <section class="cartao pilha-curta borda-forte" aria-label="Substituição">
         <strong>${x.motivo}: ${x.com}, ${dataCurta(x.inicio)}</strong>
@@ -133,6 +137,7 @@ export async function telaMinhas(ctx) {
       e.ok = 'Obrigado pela avaliação.'; e.notaBaixa = p.nota <= 2 ? p.atendimentoId : null;
     }));
     raiz.querySelector('[data-manter]')?.addEventListener('click', () => { e.cancelar = null; e.previa = null; ctx.redesenhar(); });
+    ligarMedidas(raiz, ctx, agir, pessoa);
     raiz.querySelector('[data-falta]')?.addEventListener('click', (ev) => {
       const atendimentoId = ev.currentTarget.dataset.falta;
       agir(async () => { await ctx.casos.registrarFaltaDaDiarista({ atendimentoId, clienteId: ctx.sessao.clienteId }); e.ok = 'Falta registrada. Você recebe tudo de volta.'; });

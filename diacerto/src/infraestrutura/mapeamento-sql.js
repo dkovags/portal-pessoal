@@ -153,3 +153,18 @@ export const linhaDeRecorrencia = (r) => ({
   instrucoes: r.instrucoes ?? '', observacoes: r.observacoes ?? '', ativa: Boolean(r.ativa), criada_em: new Date(r.criadaEm).toISOString(),
   encerrada_em: r.encerradaEm ? new Date(r.encerradaEm).toISOString() : null, pulos: r.pulos ?? [],
 });
+
+export const medidaDeLinha = (l) => ({
+  id: l.id, pessoa: { tipo: l.pessoa_tipo, id: l.pessoa_id }, tipo: l.tipo, motivo: l.motivo, suspensaoDias: l.suspensao_dias ?? null,
+  ocorrenciaId: l.ocorrencia_id ?? null, abertaPor: l.aberta_por, abertaEm: new Date(l.aberta_em), prazoManifestacao: new Date(l.prazo_manifestacao),
+  manifestacao: l.manifestacao ?? null, manifestadaEm: l.manifestada_em ? new Date(l.manifestada_em) : null, status: l.status,
+  decisao: l.decisao ?? null, fundamentacao: l.fundamentacao ?? '', decididaPor: l.decidida_por ?? null,
+  decididaEm: l.decidida_em ? new Date(l.decidida_em) : null, vigenteAte: l.vigente_ate ? new Date(l.vigente_ate) : null,
+});
+const iso = (d) => (d ? new Date(d).toISOString() : null);
+export const linhaDeMedida = (m) => ({
+  id: m.id, pessoa_tipo: m.pessoa.tipo, pessoa_id: m.pessoa.id, tipo: m.tipo, motivo: m.motivo, suspensao_dias: m.suspensaoDias ?? null,
+  ocorrencia_id: m.ocorrenciaId ?? null, aberta_por: m.abertaPor, aberta_em: iso(m.abertaEm), prazo_manifestacao: iso(m.prazoManifestacao),
+  manifestacao: m.manifestacao ?? null, manifestada_em: iso(m.manifestadaEm), status: m.status, decisao: m.decisao ?? null,
+  fundamentacao: m.fundamentacao ?? '', decidida_por: m.decididaPor ?? null, decidida_em: iso(m.decididaEm), vigente_ate: iso(m.vigenteAte),
+});

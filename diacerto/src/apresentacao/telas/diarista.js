@@ -3,6 +3,7 @@ import { ajuda, erro, formAvaliacao, ligarAvaliacoes } from '../componentes.js';
 import { moeda, dataCurta, dataLonga, horario, percentual, lerReais, quando, descreverImovel } from '../formatos.js';
 import { chaveDia } from '../../aplicacao/datas.js';
 import { DIAS_DA_SEMANA } from '../../dominio/index.js';
+import { blocoMedidas, ligarMedidas } from './medidas.js';
 
 const ABAS = [['pedidos', 'Pedidos'], ['agenda', 'Agenda'], ['recebimentos', 'Ganhos'], ['precos', 'Preços']];
 
@@ -10,6 +11,8 @@ export async function telaDiarista(ctx, rota) {
   const aba = rota.params[0] ?? 'pedidos';
   const id = ctx.sessao.diaristaId;
   const painel = await ctx.casos.painelDiarista(id);
+  const pessoa = { tipo: 'diarista', id };
+  const [medidas, restricao, bloqueios] = await Promise.all([ctx.casos.minhasMedidas({ pessoa }), ctx.casos.minhaRestricao({ pessoa }), ctx.casos.meusBloqueios(id)]);
   const e = ctx.estado('diarista', { codigos: {}, erro: '', okPrecos: '', okAvaliacao: '', okPreferencias: '', cancelar: null, ok: '' });
   const pendentesAval = aba === 'pedidos' ? await ctx.casos.pendentesDeAvaliacao({ diaristaId: id }) : [];
   const primeiro = painel.diarista.nome.split(' ')[0];
@@ -22,6 +25,7 @@ export async function telaDiarista(ctx, rota) {
 
   const conteudo = {
     pedidos: () => html`
+      ${blocoMedidas(medidas, restricao, ctx.agora())}
       ${e.ok ? html`<p class="ok" role="status">${e.ok}</p>` : ''}
       ${painel.pendentes.length === 0 ? html`<p class="cartao mudo">Nenhum pedido novo. Você recebe um aviso no WhatsApp quando chegar.</p>` : ''}
       ${painel.pendentes.map((a) => html`
@@ -34,6 +38,7 @@ export async function telaDiarista(ctx, rota) {
           <div class="cartao pilha-curta pequeno">
             <div class="entre"><span class="mudo">Quando</span><strong>${dataCurta(a.inicio)} · ${horario(a.horaInicio, a.horaFim)}</strong></div>
             <div class="entre"><span class="mudo">Cliente</span><strong>${a.clienteNome}</strong></div>
+            <span class="mudo mini direita">${a.clienteReputacao?.atendimentos ? `${a.clienteReputacao.media ? `★ ${String(a.clienteReputacao.media).replace('.', ',')} em ${a.clienteReputacao.avaliacoes} ${a.clienteReputacao.avaliacoes === 1 ? 'avaliação' : 'avaliações'} · ` : ''}${a.clienteReputacao.atendimentos} ${a.clienteReputacao.atendimentos === 1 ? 'atendimento feito' : 'atendimentos feitos'} na plataforma` : 'Cliente novo na plataforma'}</span>
             <div class="entre"><span class="mudo">Região</span><strong>${a.clienteRegiao || '-'}</strong></div>
             <div class="entre"><span class="mudo">Modalidade</span><strong>${a.modalidade === 'pacote' ? 'Pacote' : 'Avulso'}</strong></div>
             ${a.serie ? html`<div class="entre"><span class="mudo">Recorrente</span><strong>${a.serie}</strong></div>` : ''}
@@ -49,7 +54,7 @@ export async function telaDiarista(ctx, rota) {
           </div>
           ${a.serie && painel.pendentes.filter((x) => x.recorrenciaId === a.recorrenciaId).length > 1 && painel.pendentes.find((x) => x.recorrenciaId === a.recorrenciaId).id === a.id
             ? html`<button type="button" class="btn suave-btn" data-serie="${a.recorrenciaId}">Aceitar todos os ${painel.pendentes.filter((x) => x.recorrenciaId === a.recorrenciaId).length} pedidos desta série</button>` : ''}
-          <p class="mudo mini centro-texto">Recusar não afeta sua avaliação.</p>
+          <p class="mudo mini centro-texto">Recusar não afeta sua avaliação. <button type="button" class="link-forte" data-bloquear="${a.clienteId}">Recusar e bloquear este cliente</button></p>
         </section>`)}
       ${painel.emAndamento.length ? html`<h2 class="subtitulo">Em andamento</h2>` : ''}
       ${painel.emAndamento.map((a) => html`
@@ -149,6 +154,9 @@ export async function telaDiarista(ctx, rota) {
           ${erro(e.erro)}${e.okPrecos ? html`<p class="ok" role="status">${e.okPrecos}</p>` : ''}
           <button class="btn">Salvar preços</button>
         </form>
+        ${bloqueios.length ? html`<section class="cartao pilha-curta"><h2 class="subtitulo">Clientes bloqueados</h2>
+          ${bloqueios.map((b) => html`<div class="entre pequeno"><span>${b.nome}</span><button type="button" class="link-forte" data-desbloquear="${b.clienteId}">Desbloquear</button></div>`)}
+          <span class="mudo mini">Quem você bloqueia não vê você na busca e não consegue pedir. Ninguém fica sabendo do bloqueio.</span></section>` : ''}
         <form class="cartao pilha-curta" data-preferencias>
           <h2 class="subtitulo">Produtos de limpeza</h2>
           <label class="aceite"><input type="checkbox" name="levaMateriais" ${painel.diarista.levaMateriais ? html`checked` : ''}><span>Posso levar os produtos de limpeza quando o cliente pedir</span></label>
@@ -176,6 +184,11 @@ export async function telaDiarista(ctx, rota) {
       raiz.querySelectorAll('[data-codigo]').forEach((i) => i.addEventListener('input', () => { e.codigos[i.dataset.codigo] = i.value; }));
       raiz.querySelectorAll('[data-chegada]').forEach((b) => b.addEventListener('click', () => agir(() =>
         ctx.casos.confirmarChegada({ atendimentoId: b.dataset.chegada, codigo: e.codigos[b.dataset.chegada] ?? '' }))));
+      ligarMedidas(raiz, ctx, agir, pessoa);
+      raiz.querySelectorAll('[data-bloquear]').forEach((b) => b.addEventListener('click', () => agir(async () => {
+        await ctx.casos.bloquearCliente({ diaristaId: id, clienteId: b.dataset.bloquear }); e.ok = 'Cliente bloqueado. O pedido foi recusado.';
+      })));
+      raiz.querySelectorAll('[data-desbloquear]').forEach((b) => b.addEventListener('click', () => agir(() => ctx.casos.desbloquearCliente({ diaristaId: id, clienteId: b.dataset.desbloquear }))));
       raiz.querySelectorAll('[data-abrir-cancelar]').forEach((b) => b.addEventListener('click', () => { e.cancelar = b.dataset.abrirCancelar; ctx.redesenhar(); }));
       raiz.querySelector('[data-manter-diarista]')?.addEventListener('click', () => { e.cancelar = null; ctx.redesenhar(); });
       raiz.querySelector('[data-cancelar-diarista]')?.addEventListener('submit', (ev) => {

@@ -1,5 +1,6 @@
 // API HTTP do DiaCerto: expõe os casos de uso da aplicação com login e permissões.
 // Rotas: GET /saude · GET /eu · POST /casos/<nome> com { "args": [...] }.
+import { comAuditoria } from '../../aplicacao/auditoria.js';
 import { RegraDeNegocioViolada } from '../../dominio/index.js';
 import { autorizar, SemPermissao } from './permissoes.js';
 import { TokenInvalido } from './jwt.js';
@@ -57,7 +58,9 @@ export function criarServidor({ casos, dep, verificarToken, origens, registrar =
         const { args = [] } = texto ? JSON.parse(texto) : {};
         const u = await quemE(request);
         const permitidos = await autorizar(nome, args, u?.perfil ?? null, dep, u?.email ?? null);
-        const resultado = await casos[nome](...permitidos);
+        // RF15: ações da operação ficam na trilha de auditoria em nome de quem está logado
+        const alvo = u?.perfil?.papel === 'operacao' ? comAuditoria(casos, dep, u.email) : casos;
+        const resultado = await alvo[nome](...permitidos);
         return responder(origem, 200, { resultado: resultado ?? null });
       } catch (falha) {
         if (falha instanceof RegraDeNegocioViolada) return responder(origem, 422, { erro: { codigo: falha.codigo, mensagem: falha.message } });

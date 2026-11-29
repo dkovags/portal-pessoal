@@ -1,13 +1,13 @@
 // Adaptadores das portas sobre Postgres (schema diacerto), para rodar no servidor.
 // `db` = { consultar(sql, params) -> linhas, executar(sql, params) }.
 import {
-  diaristaDeLinha, linhaDeDiarista, atendimentoDeLinha, linhaDeAtendimento, pacoteDeLinha, linhaDePacote, parametroDeLinha, cupomDeLinha, linhaDeCupom, recorrenciaDeLinha, linhaDeRecorrencia,
+  diaristaDeLinha, linhaDeDiarista, atendimentoDeLinha, linhaDeAtendimento, pacoteDeLinha, linhaDePacote, parametroDeLinha, cupomDeLinha, linhaDeCupom, recorrenciaDeLinha, linhaDeRecorrencia, medidaDeLinha, linhaDeMedida,
   candidaturaDeLinha, linhaDeCandidatura, ocorrenciaDeLinha, linhaDeOcorrencia, chaveDia,
 } from '../mapeamento-sql.js';
 
 const linhaDeCliente = (c) => ({ id: c.id, nome: c.nome, endereco: c.endereco, regiao: c.regiao, celular: c.celular ?? null, imovel: c.imovel ?? null });
 
-const TABELAS = new Set(['diaristas', 'atendimentos', 'pacotes', 'candidaturas', 'ocorrencias', 'disponibilidade', 'eventos', 'clientes', 'perfis', 'cupons', 'recorrencias']);
+const TABELAS = new Set(['diaristas', 'atendimentos', 'pacotes', 'candidaturas', 'ocorrencias', 'disponibilidade', 'eventos', 'clientes', 'perfis', 'cupons', 'recorrencias', 'medidas']);
 const coluna = (c) => { if (!/^[a-z_]+$/.test(c)) throw new Error(`coluna inválida: ${c}`); return c; };
 
 function gravar(db, tabela, linha, chave = 'id') {
@@ -127,6 +127,35 @@ export function criarRepositoriosPostgres(db, relogio) {
       async listarAtivas() { return (await db.consultar('select * from diacerto.recorrencias where ativa')).map(recorrenciaDeLinha); },
       async salvar(r) { await gravar(db, 'recorrencias', linhaDeRecorrencia(r)); },
     },
+    medidas: {
+      async obter(id) { const [l] = await db.consultar('select * from diacerto.medidas where id = $1', [id]); return l ? medidaDeLinha(l) : null; },
+      async listar() { return (await db.consultar('select * from diacerto.medidas')).map(medidaDeLinha); },
+      async daPessoa(tipo, id) {
+        return (await db.consultar('select * from diacerto.medidas where pessoa_tipo = $1 and pessoa_id = $2', [tipo, id])).map(medidaDeLinha);
+      },
+      async salvar(m) { await gravar(db, 'medidas', linhaDeMedida(m)); },
+    },
+    bloqueios: {
+      async existe(d, c) {
+        return (await db.consultar('select 1 as x from diacerto.bloqueios where diarista_id = $1 and cliente_id = $2', [d, c])).length > 0;
+      },
+      async daDiarista(d) {
+        return (await db.consultar('select cliente_id, criado_em from diacerto.bloqueios where diarista_id = $1 order by criado_em desc', [d]))
+          .map((l) => ({ clienteId: l.cliente_id, criadoEm: new Date(l.criado_em) }));
+      },
+      async salvar(b) { await db.executar('insert into diacerto.bloqueios (diarista_id, cliente_id) values ($1, $2) on conflict do nothing', [b.diaristaId, b.clienteId]); },
+      async remover(d, c) { await db.executar('delete from diacerto.bloqueios where diarista_id = $1 and cliente_id = $2', [d, c]); },
+    },
+    auditoria: {
+      async registrar(r) {
+        await db.executar('insert into diacerto.auditoria (em, autor, acao, alvo, detalhes) values ($1::timestamptz, $2, $3, $4, $5)',
+          [new Date(r.em).toISOString(), r.autor, r.acao, r.alvo ?? null, r.detalhes]);
+      },
+      async listar(limite) {
+        return (await db.consultar(`select * from diacerto.auditoria order by id desc limit ${Math.max(1, Math.min(500, Number(limite) || 100))}`))
+          .map((l) => ({ id: Number(l.id), em: new Date(l.em), autor: l.autor, acao: l.acao, alvo: l.alvo, detalhes: l.detalhes }));
+      },
+    },
     interesses: {
       async listarPorDiarista(id) {
         return (await db.consultar('select cliente_id, diarista_id from diacerto.interesses_agenda where diarista_id = $1', [id]))
@@ -161,6 +190,9 @@ export function criarRepositoriosPostgres(db, relogio) {
         const [d] = await db.consultar('select nota, comentario, criada_em from diacerto.avaliacoes_cliente where atendimento_id = $1', [id]);
         const conv = (x, lado) => (x ? { atendimentoId: id, lado, nota: Number(x.nota), comentario: x.comentario, criadaEm: new Date(x.criada_em) } : null);
         return { doCliente: conv(c, 'cliente'), daDiarista: conv(d, 'diarista') };
+      },
+      async notasDoCliente(clienteId) {
+        return (await db.consultar('select nota from diacerto.avaliacoes_cliente where cliente_id = $1', [clienteId])).map((l) => Number(l.nota));
       },
       async salvar(av, ctx) {
         if (av.lado === 'cliente') {
