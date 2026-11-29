@@ -62,6 +62,7 @@ a raiz (`apresentacao/api/funcao.js`) usa os repositórios Postgres.
 
 - Projeto atual: `banco/projeto-diacerto/001_esquema.sql` (esquema) e `002_carga_ficticia.sql`
   (gerado por `node banco/gerar-carga.js`).
+- `banco/projeto-diacerto/011`: medidas, bloqueios e trilha de auditoria (só cria tabelas).
 - `banco/projeto-diacerto/010`: agenda semanal, folgas, pausa e recorrências (só acrescenta).
 - `banco/projeto-diacerto/009`: cupons com regras, cupom no atendimento e avisos de agenda (só acrescenta).
 - `banco/projeto-diacerto/008`: quem cancelou, quando, motivo e substituição (só acrescenta).
@@ -134,6 +135,14 @@ a raiz (`apresentacao/api/funcao.js`) usa os repositórios Postgres.
   semanas e vai criando os seguintes quando cliente ou diarista abrem o app; data que não dá (folga, pausa, limite
   semanal) fica registrada e o cliente é avisado. A diarista aceita a série de uma vez; o cliente encerra quando
   quiser (os não aceitos são cancelados sem custo).
+- **Regulamento (RF12):** aba Regulamento: advertência, suspensão (1 a 90 dias) ou descredenciamento, com fatos
+  descritos para a pessoa, 5 dias para ela contar a versão dela no app e decisão fundamentada. O efeito (sair da
+  busca, não aceitar nem fazer pedidos) só começa depois da decisão; a suspensão acaba sozinha.
+- **Segurança entre as partes (RF13):** a profissional recusa e bloqueia um cliente sem justificar (ninguém fica
+  sabendo; ela some da busca dele) e vê, antes de aceitar, a média das avaliações e quantos atendimentos o cliente
+  já teve.
+- **Auditoria (RF15):** concessão e remoção de acesso, cadastros, ocorrências, reembolsos, parâmetros, cupons,
+  repasses e medidas da operação ficam registrados com autor, data e alvo (aba Auditoria), só por inserção.
 - **Pacote (`#/pacote/<diarista>`, `#/pacotes`):** compra explícita, paga de uma vez, com preço e política de
   cancelamento travados na compra. O saldo é calculado pelos atendimentos ligados ao pacote: pedido recusado ou
   cancelado no prazo devolve o atendimento; cancelado fora do prazo gasta o atendimento, paga a parte da

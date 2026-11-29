@@ -6,7 +6,7 @@ import {
   concluirPelaDiarista, confirmarConclusao, contestarConclusao, prazoDeContestacaoAberto, novaOcorrencia,
   resolverOcorrencia, canceladoPeloCliente, cancelarPelaDiarista, registrarFalta, registrarAusencia,
   substituicaoAberta, escopoParaSubstituta, CANCELADO_POR, validarUsoDoCupom, normalizarCodigo,
-  agendaEfetiva, validarAgendaSemanal, validarPausa, pausadoEm, novaRecorrencia, datasDaRecorrencia, FREQUENCIAS,
+  agendaEfetiva, validarAgendaSemanal, validarPausa, pausadoEm, novaRecorrencia, datasDaRecorrencia, FREQUENCIAS, restricaoVigente,
   STATUS, STATUS_ATIVOS, REPASSE, RegraDeNegocioViolada, PARAMETROS_PADRAO,
 } from '../dominio/index.js';
 import { chaveDia, deChave } from './datas.js';
@@ -17,6 +17,8 @@ import { criarCasosDeAvaliacao } from './avaliacoes.js';
 import { criarCasosDeParametros } from './parametros.js';
 import { comRepassesEmDia, pagarRepasse } from './repasses.js';
 import { criarCasosDeCupons } from './cupons.js';
+import { criarCasosDeRegulamento } from './regulamento.js';
+import { criarCasosDeAuditoria } from './auditoria.js';
 
 const HORAS = { diaria: 8, meiaDiaria: 4 };
 
@@ -78,6 +80,7 @@ function montarCasos(dep) {
     for (const d of await dep.diaristas.listar({ regiao: c.regiao })) {
       const janela = agendaDe(d)[data];
       if (d.id === a.diaristaId || !janela || horaInicio < janela.inicio || horaFim > janela.fim) continue;
+      if (!(await atendivel(d.id, a.clienteId))) continue;
       if ((await diasOcupados(d.id)).has(data)) continue;
       const sim = await casos.simularReserva({ diaristaId: d.id, clienteId: c.id, duracao: a.duracao });
       const escopo = escopoParaSubstituta(a, d);
@@ -123,6 +126,19 @@ function montarCasos(dep) {
     }
     if (pulos.length !== r.pulos.length) await dep.recorrencias.salvar({ ...r, pulos });
     return novos;
+  }
+
+  /** RF12: restrição em vigor (suspensão ou descredenciamento) de quem tem medida aplicada. */
+  async function restricaoDe(tipo, id) {
+    return dep.medidas ? restricaoVigente(await dep.medidas.daPessoa(tipo, id), dep.relogio.agora()) : null;
+  }
+  /** RF13: a profissional bloqueou este cliente? */
+  async function bloqueou(diaristaId, clienteId) {
+    return Boolean(dep.bloqueios && clienteId && (await dep.bloqueios.existe(diaristaId, clienteId)));
+  }
+  /** Profissional pode receber pedido deste cliente? (sem revelar bloqueio nem medida) */
+  async function atendivel(diaristaId, clienteId) {
+    return !(await restricaoDe('diarista', diaristaId)) && !(await bloqueou(diaristaId, clienteId));
   }
 
   /** RF09: dias abertos de verdade (semana padrão, dias avulsos, folgas e pausa). */
@@ -192,6 +208,8 @@ function montarCasos(dep) {
     ...(dep.avaliacoes ? criarCasosDeAvaliacao(dep) : {}),
     ...(dep.configuracao ? criarCasosDeParametros(dep) : {}),
     ...criarCasosDeCupons(dep),
+    ...(dep.medidas ? criarCasosDeRegulamento(dep) : {}),
+    ...(dep.auditoria ? criarCasosDeAuditoria(dep) : {}),
     /** @param {{regiao?:string, data?:string, duracao?:'diaria'|'meiaDiaria'|'todas'}} f */
     async buscarProfissionais(f = {}) {
       const lista = await dep.diaristas.listar({ regiao: f.regiao });
@@ -200,6 +218,7 @@ function montarCasos(dep) {
       for (const d of lista) {
         let duracao = duracoes[0];
         if (pausadoEm(d, chaveDia(dep.relogio.agora()))) continue; // perfil pausado não aparece na busca
+        if (!(await atendivel(d.id, f.clienteId))) continue; // suspensa, descredenciada ou que bloqueou o cliente
         if (f.data) {
           const janela = agendaDe(d)[f.data];
           if (!janela || (await diasOcupados(d.id)).has(f.data)) continue;
@@ -250,6 +269,9 @@ function montarCasos(dep) {
       const d = await dep.diaristas.obter(p.diaristaId);
       const c = await dep.clientes.obter(p.clienteId);
       if (!d || !c) throw new RegraDeNegocioViolada('NAO_ENCONTRADA', 'Cadastro não encontrado.');
+      const restrito = await restricaoDe('cliente', c.id);
+      if (restrito) throw new RegraDeNegocioViolada('CONTA_RESTRITA', 'Sua conta está com uma medida em vigor e não pode fazer pedidos agora. Veja os detalhes no app.');
+      if (!(await atendivel(d.id, c.id))) throw new RegraDeNegocioViolada('INDISPONIVEL', 'A profissional não tem esse horário livre.');
       const horaFim = p.horaInicio + HORAS[p.duracao] + (p.duracao === 'diaria' ? 1 : 0); // 1h de intervalo na diária
       verificarJanela(p.horaInicio, horaFim, parametros);
       const janela = agendaDe(d)[p.data];
@@ -292,6 +314,9 @@ function montarCasos(dep) {
     async responderPedido({ atendimentoId, diaristaId, aceitar }) {
       const a = await dep.atendimentos.obter(atendimentoId);
       if (!a || a.diaristaId !== diaristaId) throw new RegraDeNegocioViolada('NAO_ENCONTRADO', 'Pedido não encontrado.');
+      if (aceitar && (await restricaoDe('diarista', diaristaId))) {
+        throw new RegraDeNegocioViolada('CONTA_RESTRITA', 'Seu cadastro está com uma medida em vigor e não pode aceitar pedidos agora.');
+      }
       if (!aceitar) {
         const recusado = mudarStatus(a, STATUS.RECUSADO);
         // remarcação recusada: a cobrança já autorizada volta inteira (no pacote, o atendimento volta ao saldo)
@@ -514,6 +539,8 @@ function montarCasos(dep) {
     async comprarPacote({ clienteId, diaristaId, duracao = 'diaria', metodo = 'pix' }) {
       const [c, d] = await Promise.all([dep.clientes.obter(clienteId), dep.diaristas.obter(diaristaId)]);
       if (!c || !d) throw new RegraDeNegocioViolada('NAO_ENCONTRADA', 'Cadastro não encontrado.');
+      if (await restricaoDe('cliente', clienteId)) throw new RegraDeNegocioViolada('CONTA_RESTRITA', 'Sua conta está com uma medida em vigor e não pode fazer compras agora.');
+      if (!(await atendivel(diaristaId, clienteId))) throw new RegraDeNegocioViolada('INDISPONIVEL', 'Esta profissional não está disponível para pacotes agora.');
       if (await pacoteDisponivel(clienteId, diaristaId, duracao)) {
         throw new RegraDeNegocioViolada('PACOTE_ATIVO', 'Você já tem um pacote com saldo com esta profissional. Use esse antes de comprar outro.');
       }
@@ -576,7 +603,15 @@ function montarCasos(dep) {
       const agora = dep.relogio.agora();
       const clientes = new Map();
       for (const a of ats) if (!clientes.has(a.clienteId)) clientes.set(a.clienteId, await dep.clientes.obter(a.clienteId));
-      const comNome = (a) => ({ ...a, clienteNome: clientes.get(a.clienteId)?.nome ?? 'Cliente', clienteRegiao: clientes.get(a.clienteId)?.regiao ?? '' });
+      // RF13: antes de aceitar, a profissional vê a média das avaliações e quantos atendimentos o cliente já teve
+      const reputacao = new Map();
+      for (const id of clientes.keys()) {
+        const notas = dep.avaliacoes?.notasDoCliente ? await dep.avaliacoes.notasDoCliente(id) : [];
+        const feitos = (await dep.atendimentos.listarPorCliente(id)).filter((a) => a.status === STATUS.CONCLUIDO).length;
+        reputacao.set(id, { media: notas.length ? Math.round((notas.reduce((x, n) => x + n, 0) / notas.length) * 10) / 10 : null, avaliacoes: notas.length, atendimentos: feitos });
+      }
+      const comNome = (a) => ({ ...a, clienteNome: clientes.get(a.clienteId)?.nome ?? 'Cliente', clienteRegiao: clientes.get(a.clienteId)?.regiao ?? '',
+        clienteReputacao: reputacao.get(a.clienteId) });
       // RF01: endereço e instruções só depois do aceite e até o fim do dia do atendimento
       const locais = new Map();
       for (const a of ats.filter((x) => localVisivelParaDiarista(x, agora))) locais.set(a.id, await dep.locais.obter(a.id));
@@ -603,6 +638,28 @@ function montarCasos(dep) {
         horasParaContestar,
       };
     },
+
+    /** RF13: a profissional bloqueia um cliente com quem já teve pedido, sem justificar; o pedido pendente é recusado. */
+    async bloquearCliente({ diaristaId, clienteId }) {
+      const doCliente = (await dep.atendimentos.listarPorDiarista(diaristaId)).filter((a) => a.clienteId === clienteId);
+      if (!doCliente.length) throw new RegraDeNegocioViolada('NAO_ENCONTRADO', 'Cliente não encontrado nos seus pedidos.');
+      await dep.bloqueios.salvar({ diaristaId, clienteId, criadoEm: dep.relogio.agora() });
+      for (const a of doCliente.filter((x) => x.status === STATUS.SOLICITADO)) await casos.responderPedido({ atendimentoId: a.id, diaristaId, aceitar: false });
+      return { bloqueado: true, mantidos: doCliente.filter((x) => x.status === STATUS.ACEITO).length };
+    },
+
+    async desbloquearCliente({ diaristaId, clienteId }) {
+      await dep.bloqueios.remover(diaristaId, clienteId);
+      return { bloqueado: false };
+    },
+
+    async meusBloqueios(diaristaId) {
+      const lista = await dep.bloqueios.daDiarista(diaristaId);
+      return Promise.all(lista.map(async (b) => ({ clienteId: b.clienteId, nome: (await dep.clientes.obter(b.clienteId))?.nome ?? '?', criadoEm: b.criadoEm })));
+    },
+
+    /** RF12: medida em vigor para mostrar no painel de quem está restrito. */
+    async minhaRestricao({ pessoa }) { return restricaoDe(pessoa.tipo, pessoa.id); },
 
     /** Preferências da profissional (RF02: se leva os produtos de limpeza quando o cliente pede). */
     async atualizarPreferencias(diaristaId, { levaMateriais }) {

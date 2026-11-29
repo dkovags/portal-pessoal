@@ -27,6 +27,26 @@
  * @property {(c:any) => Promise<void>} salvar
  */
 /**
+ * Medidas do regulamento (RF12).
+ * @typedef {object} RepositorioMedidas
+ * @property {(id:string) => Promise<any|null>} obter @property {() => Promise<any[]>} listar
+ * @property {(tipo:string, id:string) => Promise<any[]>} daPessoa @property {(m:any) => Promise<void>} salvar
+ */
+/**
+ * Bloqueios de cliente pela profissional (RF13).
+ * @typedef {object} RepositorioBloqueios
+ * @property {(diaristaId:string, clienteId:string) => Promise<boolean>} existe
+ * @property {(diaristaId:string) => Promise<{clienteId:string, criadoEm:Date}[]>} daDiarista
+ * @property {(b:{diaristaId:string, clienteId:string, criadoEm:Date}) => Promise<void>} salvar
+ * @property {(diaristaId:string, clienteId:string) => Promise<void>} remover
+ */
+/**
+ * Trilha de auditoria (RF15): só acrescenta.
+ * @typedef {object} RepositorioAuditoria
+ * @property {(r:{em:Date, autor:string, acao:string, alvo:string|null, detalhes:string}) => Promise<void>} registrar
+ * @property {(limite:number) => Promise<any[]>} listar mais recentes primeiro
+ */
+/**
  * Séries de atendimento recorrente (RF08).
  * @typedef {object} RepositorioRecorrencias
  * @property {(id:string) => Promise<any|null>} obter @property {(clienteId:string) => Promise<any[]>} listarPorCliente
@@ -128,6 +148,7 @@
 /**
  * @typedef {object} RepositorioAvaliacoes
  * @property {(atendimentoId:string) => Promise<{doCliente:any|null, daDiarista:any|null}>} doAtendimento
+ * @property {(clienteId:string) => Promise<number[]>} notasDoCliente RF13: notas que as profissionais deram ao cliente
  * @property {(av:any, ctx:{clienteId:string, diaristaId:string, publica:any|null}) => Promise<void>} salvar
  *   a avaliação do cliente (publica) também passa a aparecer no perfil da profissional
  */
