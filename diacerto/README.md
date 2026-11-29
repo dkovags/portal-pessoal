@@ -62,6 +62,7 @@ a raiz (`apresentacao/api/funcao.js`) usa os repositórios Postgres.
 
 - Projeto atual: `banco/projeto-diacerto/001_esquema.sql` (esquema) e `002_carga_ficticia.sql`
   (gerado por `node banco/gerar-carga.js`).
+- `banco/projeto-diacerto/008`: quem cancelou, quando, motivo e substituição (só acrescenta).
 - `banco/projeto-diacerto/007`: local do atendimento, escopo do pedido e repasse com prazo (só acrescenta).
 - `banco/projeto-diacerto/003` a `006`: e-mail da candidata, avaliações, remarcação e, no `006`, autocadastro com
   aceites, pacote completo e parâmetros com vigência. O `001` já inclui todas; o `006` só acrescenta (a coluna
@@ -109,6 +110,13 @@ a raiz (`apresentacao/api/funcao.js`) usa os repositórios Postgres.
   tem 24 horas para confirmar ou contestar, e só então o repasse é capturado (com chave de idempotência). Sem
   resposta, o repasse sai quando alguém consulta depois do prazo. Contestar, ou pedir ajuda dentro do prazo,
   abre ocorrência e segura o repasse; a operação decide liberar ou reter (o cliente recebe o valor de volta).
+- **Cancelamento pela profissional, faltas e ausência (RF04):** a diarista cancela um atendimento aceito com motivo
+  (o cliente recebe tudo de volta; menos de 24h avisa a operação). Uma hora depois do horário, o cliente registra a
+  falta: reembolso integral e ocorrência de falta resolvida automaticamente, que entra nos indicadores. Meia hora
+  depois, a diarista registra que ninguém abriu: recebe a parte da política gravada na reserva e o resto volta.
+- **Substituição (RF05):** depois de cancelamento ou falta da profissional, o cliente vê quem está livre no mesmo dia
+  e horário (ou na próxima hora cheia, se já passou), com preço e tarefas que a substituta não faz, e escolhe.
+  Vira um pedido novo, com o mesmo imóvel, escopo e instruções, que ela precisa aceitar.
 - **Pacote (`#/pacote/<diarista>`, `#/pacotes`):** compra explícita, paga de uma vez, com preço e política de
   cancelamento travados na compra. O saldo é calculado pelos atendimentos ligados ao pacote: pedido recusado ou
   cancelado no prazo devolve o atendimento; cancelado fora do prazo gasta o atendimento, paga a parte da

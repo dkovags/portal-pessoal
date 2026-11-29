@@ -17,6 +17,7 @@
     "src/dominio/acesso.js",
     "src/dominio/atendimento.js",
     "src/dominio/avaliacao.js",
+    "src/dominio/cancelamento.js",
     "src/dominio/candidatura.js",
     "src/dominio/dinheiro.js",
     "src/dominio/documentos.js",

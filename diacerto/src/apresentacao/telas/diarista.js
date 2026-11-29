@@ -9,7 +9,7 @@ export async function telaDiarista(ctx, rota) {
   const aba = rota.params[0] ?? 'pedidos';
   const id = ctx.sessao.diaristaId;
   const painel = await ctx.casos.painelDiarista(id);
-  const e = ctx.estado('diarista', { codigos: {}, erro: '', okPrecos: '', okAvaliacao: '', okPreferencias: '' });
+  const e = ctx.estado('diarista', { codigos: {}, erro: '', okPrecos: '', okAvaliacao: '', okPreferencias: '', cancelar: null, ok: '' });
   const pendentesAval = aba === 'pedidos' ? await ctx.casos.pendentesDeAvaliacao({ diaristaId: id }) : [];
   const primeiro = painel.diarista.nome.split(' ')[0];
   const abaixoDoPiso = painel.diarista.precos.diaria < painel.piso.diaria || painel.diarista.precos.meiaDiaria < painel.piso.meiaDiaria;
@@ -21,6 +21,7 @@ export async function telaDiarista(ctx, rota) {
 
   const conteudo = {
     pedidos: () => html`
+      ${e.ok ? html`<p class="ok" role="status">${e.ok}</p>` : ''}
       ${painel.pendentes.length === 0 ? html`<p class="cartao mudo">Nenhum pedido novo. Você recebe um aviso no WhatsApp quando chegar.</p>` : ''}
       ${painel.pendentes.map((a) => html`
         <section class="pilha-curta">
@@ -65,6 +66,13 @@ export async function telaDiarista(ctx, rota) {
           <div class="linha"><label class="cresce">Código da cliente<input inputmode="numeric" maxlength="4" data-codigo="${a.id}" value="${e.codigos[a.id] ?? ''}"></label>
             <button type="button" class="btn pequeno-btn" data-chegada="${a.id}">Confirmar chegada</button></div>
           <span class="mudo mini">O código só libera o pagamento. Não mede horário. Não conseguiu? <a href="#/ajuda?de=diarista&amp;atendimento=${a.id}">Avise o suporte</a>.</span>
+          ${chaveDia(a.inicio) === chaveDia(ctx.agora()) ? html`<button type="button" class="btn contorno-neutro" data-ausencia="${a.id}">Cheguei e ninguém abriu</button>
+            <span class="mudo mini">Espere ao menos 30 minutos e tente falar com o cliente. Você recebe a parte prevista na política de cancelamento.</span>` : ''}
+          ${e.cancelar === a.id ? html`<form class="pilha-curta" data-cancelar-diarista="${a.id}">
+              <label>Por que não vai poder ir? (o cliente não vê)<textarea name="motivo" maxlength="500" required></textarea></label>
+              <span class="mudo mini">O cliente recebe tudo de volta e o app sugere outra profissional. Cancelar em cima da hora ou faltar com frequência pode levar ao descredenciamento.</span>
+              <div class="grade2"><button type="button" class="btn contorno-neutro" data-manter-diarista>Voltar</button><button class="btn">Cancelar atendimento</button></div>
+            </form>` : html`<button type="button" class="link-forte" data-abrir-cancelar="${a.id}">Não vou poder ir</button>`}
         </div>`)}
       ${e.okAvaliacao ? html`<p class="ok" role="status">${e.okAvaliacao}</p>` : ''}
       ${pendentesAval.length ? html`<h2 class="subtitulo">Avalie os clientes</h2>
@@ -136,13 +144,25 @@ export async function telaDiarista(ctx, rota) {
       <section class="pilha">${(conteudo[aba] ?? conteudo.pedidos)()}</section>
       ${ajuda('Algum problema em um atendimento? A operação ouve as duas partes.', '#/ajuda?de=diarista')}`,
     ligar(raiz) {
-      const agir = async (fn) => { e.erro = ''; e.okPrecos = ''; e.okAvaliacao = ''; e.okPreferencias = ''; try { await fn(); } catch (falha) { e.erro = falha.message; } ctx.redesenhar(); };
+      const agir = async (fn) => { e.erro = ''; e.okPrecos = ''; e.okAvaliacao = ''; e.okPreferencias = ''; e.ok = ''; try { await fn(); } catch (falha) { e.erro = falha.message; } ctx.redesenhar(); };
       ligarAvaliacoes(raiz, (p) => agir(async () => { await ctx.casos.avaliarCliente({ ...p, diaristaId: id }); e.okAvaliacao = 'Avaliação enviada.'; }));
       raiz.querySelectorAll('[data-responder]').forEach((b) => b.addEventListener('click', () => agir(() =>
         ctx.casos.responderPedido({ atendimentoId: b.dataset.responder, diaristaId: id, aceitar: b.dataset.aceitar === 'sim' }))));
       raiz.querySelectorAll('[data-codigo]').forEach((i) => i.addEventListener('input', () => { e.codigos[i.dataset.codigo] = i.value; }));
       raiz.querySelectorAll('[data-chegada]').forEach((b) => b.addEventListener('click', () => agir(() =>
         ctx.casos.confirmarChegada({ atendimentoId: b.dataset.chegada, codigo: e.codigos[b.dataset.chegada] ?? '' }))));
+      raiz.querySelectorAll('[data-abrir-cancelar]').forEach((b) => b.addEventListener('click', () => { e.cancelar = b.dataset.abrirCancelar; ctx.redesenhar(); }));
+      raiz.querySelector('[data-manter-diarista]')?.addEventListener('click', () => { e.cancelar = null; ctx.redesenhar(); });
+      raiz.querySelector('[data-cancelar-diarista]')?.addEventListener('submit', (ev) => {
+        ev.preventDefault();
+        const atendimentoId = ev.currentTarget.dataset.cancelarDiarista;
+        const motivo = String(new FormData(ev.currentTarget).get('motivo') ?? '');
+        agir(async () => { await ctx.casos.cancelarPelaDiarista({ atendimentoId, diaristaId: id, motivo }); e.cancelar = null; e.ok = 'Atendimento cancelado. O cliente foi avisado.'; });
+      });
+      raiz.querySelectorAll('[data-ausencia]').forEach((b) => b.addEventListener('click', () => agir(async () => {
+        await ctx.casos.registrarAusenciaDoCliente({ atendimentoId: b.dataset.ausencia, diaristaId: id });
+        e.ok = 'Ausência registrada. O cliente e a operação foram avisados.';
+      })));
       raiz.querySelectorAll('[data-concluir]').forEach((b) => b.addEventListener('click', () => agir(() =>
         ctx.casos.concluirAtendimento({ atendimentoId: b.dataset.concluir }))));
       raiz.querySelector('[data-preferencias]')?.addEventListener('submit', (ev) => {

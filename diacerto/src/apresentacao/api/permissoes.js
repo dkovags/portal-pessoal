@@ -15,7 +15,7 @@ const SEM_PERFIL = {
 const aceitarComoEuMesmo = ([p = {}], perfil) => [{ aceites: p.aceites, email: perfil.email, papel: perfil.papel }];
 
 // ações que criam obrigação exigem os termos vigentes aceitos (a tela pede antes; o servidor confere)
-const EXIGEM_ACEITE = new Set(['solicitarReserva', 'comprarPacote', 'remarcarAtendimento', 'responderPedido']);
+const EXIGEM_ACEITE = new Set(['solicitarReserva', 'comprarPacote', 'remarcarAtendimento', 'responderPedido', 'pedirSubstituta']);
 async function exigirAceites(perfil, dep) {
   if (!dep.aceites) return;
   const faltam = aceitesPendentes(perfil.papel, await dep.aceites.listar(perfil.email));
@@ -45,6 +45,10 @@ const REGRAS = {
     meusDados: (_, perfil) => [{ clienteId: perfil.clienteId }],
     atualizarInstrucoesDeAcesso: ([p = {}], perfil) => [{ ...p, clienteId: perfil.clienteId }],
     conclusoesParaConfirmar: (_, perfil) => [{ clienteId: perfil.clienteId }],
+    registrarFaltaDaDiarista: ([p = {}], perfil) => [{ ...p, clienteId: perfil.clienteId }],
+    substituicoesPendentes: (_, perfil) => [{ clienteId: perfil.clienteId }],
+    pedirSubstituta: ([p = {}], perfil) => [{ ...p, clienteId: perfil.clienteId }],
+    recusarSubstituicao: ([p = {}], perfil) => [{ ...p, clienteId: perfil.clienteId }],
     confirmarConclusao: ([p = {}], perfil) => [{ ...p, clienteId: perfil.clienteId }],
     contestarConclusao: ([p = {}], perfil) => [{ ...p, clienteId: perfil.clienteId }],
     meusPacotes: (_, perfil) => [{ clienteId: perfil.clienteId }],
@@ -65,6 +69,8 @@ const REGRAS = {
     concluirAtendimento: async ([p = {}], perfil, dep) => { await doAtendimento(dep, p.atendimentoId, 'diaristaId', perfil.diaristaId); return [p]; },
     atualizarPrecos: ([, precos], perfil) => [perfil.diaristaId, precos],
     atualizarPreferencias: ([, prefs], perfil) => [perfil.diaristaId, prefs],
+    cancelarPelaDiarista: ([p = {}], perfil) => [{ ...p, diaristaId: perfil.diaristaId }],
+    registrarAusenciaDoCliente: ([p = {}], perfil) => [{ ...p, diaristaId: perfil.diaristaId }],
     definirDisponibilidade: ([, data, janela], perfil) => [perfil.diaristaId, data, janela],
     obterPerfil: (args) => args,
     registrarAceites: aceitarComoEuMesmo,

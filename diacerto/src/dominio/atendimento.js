@@ -32,6 +32,8 @@ export const STATUS_ATIVOS = [STATUS.SOLICITADO, STATUS.ACEITO, STATUS.EM_ANDAME
  * @property {{tipo:string, quartos:number, banheiros:number, animais:string}|null} [imovel] RF02
  * @property {string[]} [tarefas] RF02 @property {'cliente'|'profissional'} [materiais] RF02
  * @property {{status:string, liberarEm:Date, decididoEm:Date|null, origem:string|null}|null} [repasse] RF03
+ * @property {{por:string, em:Date|null, motivo:string, tardio:boolean}|null} [cancelamento] RF04
+ * @property {string|null} [substitutoId] RF05 @property {boolean} [substituicaoRecusada] RF05
  */
 
 /** @param {Omit<Atendimento,'status'>} dados @returns {Atendimento} */

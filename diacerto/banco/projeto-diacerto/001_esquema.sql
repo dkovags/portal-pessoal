@@ -124,10 +124,17 @@ create table diacerto.atendimentos (
   repasse_liberar_em timestamptz,
   repasse_decidido_em timestamptz,
   repasse_origem text check (repasse_origem in ('cliente', 'prazo', 'operacao')),
+  cancelado_por text check (cancelado_por in ('cliente', 'diarista', 'falta_diarista', 'ausencia_cliente')),
+  cancelado_em timestamptz,
+  motivo_cancelamento text not null default '' check (length(motivo_cancelamento) <= 500),
+  cancelamento_tardio boolean not null default false,
+  substituto_id text references diacerto.atendimentos(id),
+  substituicao_recusada boolean not null default false,
   constraint atendimentos_pacote_check check ((modalidade = 'pacote') = (pacote_id is not null)),
   constraint atendimentos_repasse_check check ((status = 'concluido') = (repasse_status is not null)
     and (repasse_status is null or repasse_liberar_em is not null)
     and (repasse_status not in ('liberado', 'retido') or repasse_decidido_em is not null)),
+  constraint atendimentos_cancelamento_check check ((status = 'cancelado') = (cancelado_por is not null)),
   check (hora_inicio >= 7 and hora_fim <= 20 and hora_fim > hora_inicio),
   check (total_cliente = servico + transporte + taxa_cliente - cupom),
   check (recebe_diarista = servico - comissao + transporte),
