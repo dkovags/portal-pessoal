@@ -135,7 +135,17 @@ pre.ocr{white-space:pre-wrap;font-size:12px;max-height:160px;overflow:auto;backg
 <script>
 'use strict';
 /* ============================== núcleo (cálculos) ============================== */
-const MOEDAS=['BRL','USD','EUR','GBP','ARS','CLP','UYU','PYG','COP','PEN','MXN','CAD','AUD','NZD','JPY','CNY','CHF','SEK','NOK','DKK','PLN','CZK','HUF','TRY','ZAR','AED','ILS','INR','THB','SGD','HKD','KRW'];
+// moedas: as mais usadas primeiro, depois todas as moedas ISO 4217 que o navegador conhece
+const MOEDAS_COMUNS=['BRL','USD','EUR','GBP','ARS','CLP','UYU','PYG','COP','PEN','MXN','CAD','AUD','JPY','CHF','CNY'];
+const MOEDAS_EXTRA='AED AFN ALL AMD ANG AOA AWG AZN BAM BBD BDT BGN BHD BIF BMD BND BOB BSD BTN BWP BYN BZD CDF CRC CUP CVE CZK DJF DKK DOP DZD EGP ERN ETB FJD FKP GEL GHS GIP GMD GNF GTQ GYD HKD HNL HTG HUF IDR ILS INR IQD IRR ISK JMD JOD KES KGS KHR KMF KPW KRW KWD KYD KZT LAK LBP LKR LRD LSL LYD MAD MDL MGA MKD MMK MNT MOP MRU MUR MVR MWK MYR MZN NAD NGN NIO NOK NPR NZD OMR PAB PGK PHP PKR PLN QAR RON RSD RUB RWF SAR SBD SCR SDG SEK SGD SHP SLE SOS SRD SSP STN SYP SZL THB TJS TMT TND TOP TRY TTD TWD TZS UAH UGX UZS VES VND VUV WST XAF XCD XOF XPF YER ZAR ZMW ZWL'.split(' ');
+const MOEDAS=(()=>{let todas=MOEDAS_EXTRA;try{if(Intl.supportedValuesOf)todas=[...new Set([...Intl.supportedValuesOf('currency'),...MOEDAS_EXTRA])]}catch(e){}
+  return[...MOEDAS_COMUNS,...todas.filter(m=>!MOEDAS_COMUNS.includes(m)).sort()]})();
+const eMoeda=m=>MOEDAS.includes(m);
+let _dn=null;function nomeMoeda(m){try{_dn=_dn||new Intl.DisplayNames(['pt-BR'],{type:'currency'});const n=_dn.of(m);return n&&n!==m?n:''}catch(e){return''}}
+// <option>s: as moedas já usadas no app vêm primeiro, depois as comuns, depois todas
+function opcoesMoeda(sel,usadas){const prim=[...new Set([...(usadas||[]),...MOEDAS_COMUNS])].filter(eMoeda),resto=MOEDAS.filter(m=>!prim.includes(m));
+  const op=m=>'<option value="'+m+'"'+(m===sel?' selected':'')+'>'+m+(nomeMoeda(m)?' – '+nomeMoeda(m):'')+'</option>';
+  return'<optgroup label="Mais usadas">'+prim.map(op).join('')+'</optgroup><optgroup label="Todas">'+resto.map(op).join('')+'</optgroup>'}
 const SIMBOLOS=[['R$','BRL'],['US$','USD'],['U$','USD'],['€','EUR'],['£','GBP'],['¥','JPY'],['A$','AUD'],['C$','CAD'],['CA$','CAD'],['AU$','AUD']];
 const CATS=[['geral','Geral','#7a8580','M4 7h16M4 12h16M4 17h10'],['alimentacao','Alimentação','#d9611c','M7 3v8a2 2 0 0 0 4 0V3M9 11v10M16 3c-1.7 0-3 2-3 5s1.3 4 3 4v9'],['mercado','Mercado','#5a8f29','M3 4h2l2 11h11l2-8H6M9 20a1 1 0 1 0 0 .01M17 20a1 1 0 1 0 0 .01'],['transporte','Transporte','#2b6cb0','M5 16V8a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v8M5 16h14M5 16v3M19 16v3M5 11h14'],['hospedagem','Hospedagem','#7b4fb0','M3 18V7M3 13h18v5M21 18v-5a3 3 0 0 0-3-3h-7v3'],['passeios','Passeios','#c2378a','M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11zM12 12a2 2 0 1 0 0-.01'],['casa','Casa','#0f6b5c','M3 11 12 4l9 7v9H3z'],['contas','Contas','#b98500','M13 3 5 14h6l-1 7 8-11h-6z'],['compras','Compras','#a14040','M6 7h12l-1 13H7zM9 7a3 3 0 0 1 6 0'],['saude','Saúde','#c0392b','M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z'],['outros','Outros','#5c6670','M5 12h.01M12 12h.01M19 12h.01']];
 const CORES=['#0f6b5c','#c4561a','#2b6cb0','#7b4fb0','#b98500','#c2378a','#5a8f29','#a14040','#2c7a7b','#6b5b95'];
@@ -158,7 +168,8 @@ function lerNumero(s,taxa){
   const n=Number(s);return isFinite(n)?n:NaN}
 const lerCentavos=s=>{const n=lerNumero(s);return isFinite(n)?Math.round(n*100):NaN};
 const _fmts={};
-function fmt(c,m){m=m||'BRL';try{_fmts[m]=_fmts[m]||new Intl.NumberFormat('pt-BR',{style:'currency',currency:m});return _fmts[m].format((c||0)/100)}catch(e){return m+' '+((c||0)/100).toFixed(2).replace('.',',')}}
+// moedas sem centavos no padrão (HUF, JPY, CLP…) ainda mostram os centavos quando o valor tem centavos
+function fmt(c,m){m=m||'BRL';const k=m+((c||0)%100?'.':'');try{_fmts[k]=_fmts[k]||new Intl.NumberFormat('pt-BR',(c||0)%100?{style:'currency',currency:m,minimumFractionDigits:2,maximumFractionDigits:2}:{style:'currency',currency:m});return _fmts[k].format((c||0)/100)}catch(e){return m+' '+((c||0)/100).toFixed(2).replace('.',',')}}
 const fmtTaxa=t=>Number(t).toLocaleString('pt-BR',{maximumFractionDigits:6});
 const paraCampo=c=>((c||0)/100).toFixed(2).replace('.',',');
 const dataBR=d=>d?d.split('-').reverse().join('/'):'';
@@ -210,6 +221,7 @@ function estadoContexto(regs,simplificar){
   for(const r of ord){
     if(r.tipo==='desp')aplicarDespesa(pares,r);
     else if(r.tipo==='pag'){const e=efetivo(r);somaPar(pares,r.para,r.de,e.moeda,e.valor)}
+    else if(r.tipo==='saldo')somaPar(pares,r.de,r.para,r.moeda,r.valor);
     else if(r.tipo==='conv'){for(const k in pares){const v=pares[k][r.de];if(v){delete pares[k][r.de];pares[k][r.para]=(pares[k][r.para]||0)+Math.round(v*r.taxa);if(!pares[k][r.para])delete pares[k][r.para]}}}
   }
   const liq={};// pessoa -> moeda -> saldo (positivo = recebe)
@@ -230,7 +242,7 @@ function analisarPrint(texto,de,para){
   const t=' '+String(texto||'').replace(/[ ]/g,' ')+' ';
   const NUM='(\\d{1,3}(?:[.,\\s]\\d{3})+(?:[.,]\\d+)?(?!\\d)|\\d+(?:[.,]\\d+)?)';
   const cod='([A-Za-z]{3})';
-  const ok=c=>MOEDAS.includes(c);
+  const ok=c=>eMoeda(c);
   const taxas=[];let resto=t;
   const reTaxa=new RegExp('(?:^|[^\\d.,])1(?:[.,]0+)?\\s*'+cod+'\\s*[=≈~:–-]{1,2}\\s*'+NUM+'\\s*'+cod,'g');
   resto=t.replace(reTaxa,(m,a,n,b)=>{a=a.toUpperCase();b=b.toUpperCase();const v=lerNumero(n,true);if(ok(a)&&ok(b)&&a!==b&&v>0)taxas.push({de:a,para:b,taxa:v,txt:'1 '+a+' = '+n+' '+b});return ' '});
@@ -254,7 +266,50 @@ function analisarPrint(texto,de,para){
     res.vx=vx;res.vy=vy}
   return res}
 
-if(typeof module!=='undefined')module.exports={lerNumero,proporcional,calcularPartes,estadoContexto,analisarPrint,efetivo};
+/* ============================== prints do Splitwise ============================== */
+// Lê as telas "Saldos" do Splitwise (pt ou en): "Fulano deve HUF 26.013,75 a Beltrano" / "Fulano owes Beltrano $10.00"
+const SW_SIMB=[['US$','USD'],['USS','USD'],['U$','USD'],['R$','BRL'],['€','EUR'],['£','GBP'],['¥','JPY'],['A$','AUD'],['C$','CAD'],['CA$','CAD'],['AU$','AUD'],['$','USD']];
+function semAcento(s){return String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'')}
+function distancia(a,b){const m=a.length,n=b.length;let ant=Array.from({length:n+1},(_,j)=>j);
+  for(let i=1;i<=m;i++){const at=[i];for(let j=1;j<=n;j++)at[j]=Math.min(ant[j]+1,at[j-1]+1,ant[j-1]+(a[i-1]===b[j-1]?0:1));ant=at}return ant[n]}
+function normNome(s){return semAcento(s).toLowerCase().replace(/[^a-z0-9 ]+/g,' ').replace(/\s+/g,' ').trim()}
+function limparNome(s){
+  let p=String(s||'').replace(/[|*]/g,' ').trim().split(/\s+/);
+  while(p.length>1&&(p[0].length<2||!/^[A-ZÀ-Þ]/.test(p[0])||/^(Saldos|Balances|Lembrar|Quitar|Remind|Settle)/i.test(p[0])))p.shift();
+  while(p.length>1&&(p[p.length-1].length<2||/^(Lembrar|Quitar|contas|Remind|Settle|up)\b/i.test(p[p.length-1])))p.pop();
+  return p.join(' ').replace(/[.,;:]+$/,'')}
+function lerMoedaSw(t){t=String(t||'').toUpperCase().replace(/\s/g,'');for(const[s,m]of SW_SIMB)if(t===s)return m;return /^[A-Z]{3}$/.test(t)&&eMoeda(t)?t:null}
+function lerSplitwise(texto){
+  let t=' '+String(texto||'').replace(/[ \r\n\t]+/g,' ')+' ';
+  t=t.replace(/(?:recebe de volta|deve|gets back|owes)\s*\S{0,4}\s?[\d.,]+\s*\*?\s*(?:no total|in total|overall)/gi,' | ');
+  t=t.replace(/Lembrar\S*|Quitar\s*contas|Remind\S*|Settle\s*up|Saldos|Balances/gi,' | ').replace(/\s+/g,' ');
+  const PAL="[A-ZÀ-Þ][A-Za-zÀ-ÖØ-öø-ÿ'.-]*";const NOME='('+PAL+'(?: '+PAL+'){0,5})';
+  const MOE='(US\\$|USS|U\\$|R\\$|A\\$|C\\$|CA\\$|AU\\$|€|£|¥|\\$|[A-Z]{3})';const NUM='(\\d[\\d.,]*\\d|\\d)';
+  const linhas=[];
+  const rePt=new RegExp(NOME+'\\s+deve\\s+'+MOE+'\\s?'+NUM+'\\s+a\\s+'+NOME,'g');
+  const reEn=new RegExp(NOME+'\\s+owes\\s+'+NOME+'\\s+'+MOE+'\\s?'+NUM,'g');
+  t.replace(rePt,(m,de,mo,n,para)=>{linhas.push({de,para,mo,n,txt:m.trim()});return m});
+  t.replace(reEn,(m,de,para,mo,n)=>{linhas.push({de,para,mo,n,txt:m.trim()});return m});
+  const out=[];
+  for(const l of linhas){const moeda=lerMoedaSw(l.mo),v=lerNumero(l.n);const de=limparNome(l.de),para=limparNome(l.para);
+    if(!moeda||!(v>0)||!de||!para||normNome(de)===normNome(para))continue;out.push({de,para,moeda,valor:Math.round(v*100),txt:l.txt})}
+  return out}
+// junta as leituras de vários prints: a mesma dívida aparece nas telas de cada pessoa
+function juntarSplitwise(listas){
+  const mapa=new Map(),conflitos=[];
+  // nomes: corrige sobras do OCR ("Pp Claudio Adm" vira "Claudio Adm") e escolhe a grafia mais comum, com acentos
+  const cont={},grafia={};
+  for(const l of listas.flat())for(const n of[l.de,l.para]){const k=normNome(n);cont[k]=(cont[k]||0)+1;grafia[k]=grafia[k]||{};grafia[k][n]=(grafia[k][n]||0)+1}
+  const chaves=Object.keys(cont);
+  const canon=n=>{let k=normNome(n);const m=chaves.filter(c=>c!==k&&cont[c]>cont[k]&&(k.endsWith(' '+c)||c.startsWith(k+' ')||k.startsWith(c+' ')||distancia(k,c)<=Math.max(1,Math.floor(c.length/7)))).sort((a,b)=>cont[b]-cont[a])[0];if(m)k=m;
+    const g=Object.entries(grafia[k]).sort((a,b)=>(b[1]-a[1])||((/[^\x00-\x7f]/.test(b[0])?1:0)-(/[^\x00-\x7f]/.test(a[0])?1:0)))[0][0];
+    const acent=Object.keys(grafia[k]).find(x=>/[^\x00-\x7f]/.test(x));return acent||g};
+  listas=listas.map(l=>l.map(x=>({...x,de:canon(x.de),para:canon(x.para)})));
+  for(const l of listas.flat()){const k=normNome(l.de)+'|'+normNome(l.para)+'|'+l.moeda;const v=mapa.get(k);
+    if(!v)mapa.set(k,{...l,vezes:1});else if(v.valor===l.valor)v.vezes++;else{v.alt=v.alt||[];if(!v.alt.includes(l.valor))v.alt.push(l.valor);conflitos.push(k);v.vezes++}}
+  return{itens:[...mapa.values()],conflitos}}
+
+if(typeof module!=='undefined')module.exports={lerNumero,proporcional,calcularPartes,estadoContexto,analisarPrint,efetivo,lerSplitwise,juntarSplitwise,normNome};
 </script>
 
 <script>
@@ -284,6 +339,7 @@ const catInfo=k=>CATS.find(c=>c[0]===k)||CATS[0];
 const icCat=k=>{const c=catInfo(k);return'<span class="cat" style="background:'+c[2]+'22;color:'+c[2]+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+c[3]+'"/></svg></span>'};
 const moedaPadrao=gid=>(gid&&grupo(gid)&&grupo(gid).moeda)||D.cfg.moeda||'BRL';
 const membros=gid=>gid&&grupo(gid)?grupo(gid).membros:null;
+function moedasUsadas(){const c={};for(const g of D.grupos)c[g.moeda]=(c[g.moeda]||0)+5;for(const r of D.regs){const m=r.tipo==='conv'?r.de:r.moeda;if(m)c[m]=(c[m]||0)+1;if(r.conv)c[r.conv.para]=(c[r.conv.para]||0)+1}return Object.keys(c).sort((a,b)=>c[b]-c[a])}
 
 // recorrência: cria as ocorrências vencidas como despesas comuns
 function proxData(d,rep){const[y,m,dd]=d.split('-').map(Number);const dt=new Date(y,m-1,dd);
@@ -328,7 +384,7 @@ function vInicio(C){
   const ms=Object.keys(C.total).filter(m=>C.total[m].recebe||C.total[m].deve);
   let h='<h1>Saldo geral</h1>';
   if(!D.grupos.length&&!D.pessoas.length){
-    h+='<div class="card"><p><b>Comece criando um grupo</b> (uma viagem, a casa, um casal) ou adicionando uma pessoa. Depois é só lançar as despesas: o SplitApp calcula quem deve a quem.</p><div class="acoes"><button class="btn" data-a="novoGrupo">Criar grupo</button><button class="btn alt" data-a="novaPessoa">Adicionar pessoa</button></div></div>';
+    h+='<div class="card"><p><b>Comece criando um grupo</b> (uma viagem, a casa, um casal) ou adicionando uma pessoa. Depois é só lançar as despesas: o SplitApp calcula quem deve a quem.</p><div class="acoes"><button class="btn" data-a="novoGrupo">Criar grupo</button><button class="btn alt" data-a="novaPessoa">Adicionar pessoa</button><button class="btn alt" data-a="importarSw">Importar do Splitwise</button></div></div>';
     main.innerHTML=h;return}
   h+=ms.length?'<div class="kpis">'+ms.map(m=>{const t=C.total[m],l=t.recebe-t.deve;return'<div class="kpi"><span>Saldo em '+m+'</span><b class="n '+(l>0?'pos':l<0?'neg':'')+'">'+(l<0?'−':'')+fmt(Math.abs(l),m)+'</b><span class="n">te devem '+fmt(t.recebe,m)+' · você deve '+fmt(t.deve,m)+'</span></div>'}).join('')+'</div>':'<div class="card"><b>Tudo quitado.</b> <span class="mute">Ninguém deve nada a ninguém.</span></div>';
   h+='<div class="acoes"><button class="btn" data-a="novaDesp">Adicionar despesa</button><button class="btn alt" data-a="acertar">Acertar contas</button></div>';
@@ -341,7 +397,7 @@ function meuSaldoGrupo(C,gid){const l=(C.ctx[gid]&&C.ctx[gid].liq[EU])||{};retur
 function listaGrupos(C,gs){return'<div class="lista">'+gs.map(g=>{const l=meuSaldoGrupo(C,g.id);return'<a class="item" href="#/g/'+g.id+'"><span class="av" style="background:'+cor(g.id)+';border-radius:10px" aria-hidden="true">'+esc(g.nome.charAt(0).toUpperCase())+'</span><span class="t"><b>'+esc(g.nome)+'</b><small>'+g.membros.length+' pessoas · '+g.moeda+'</small></span><span class="v">'+(moedasDe(l).length?moedasDe(l).map(m=>'<span class="'+(l[m]>0?'pos':'neg')+'">'+(l[m]>0?'te devem ':'você deve ')+'<b class="n">'+fmt(Math.abs(l[m]),m)+'</b></span>').join('<br>'):'<span class="mute">quites</span>')+'</span></a>'}).join('')+'</div>'}
 function vGrupos(C){
   const at=D.grupos.filter(g=>!g.arquivado),ar=D.grupos.filter(g=>g.arquivado);
-  let h='<div style="display:flex;align-items:center;gap:10px"><h1 style="flex:1">Grupos</h1><button class="btn sm" data-a="novoGrupo">Novo grupo</button></div>';
+  let h='<div style="display:flex;align-items:center;gap:10px"><h1 style="flex:1">Grupos</h1><button class="btn sm alt" data-a="importarSw">Importar do Splitwise</button><button class="btn sm" data-a="novoGrupo">Novo grupo</button></div>';
   h+=at.length?listaGrupos(C,at):'<div class="lista"><div class="vazio">Nenhum grupo ainda.</div></div>';
   if(ar.length)h+='<details><summary>Arquivados ('+ar.length+')</summary>'+listaGrupos(C,ar)+'</details>';
   main.innerHTML=h}
@@ -353,6 +409,8 @@ function vAmigos(C){
 
 function linhaReg(r,ctxMoeda){
   const d=(r.data||'').split('-');const dt='<span class="dt">'+['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'][(+d[1]||1)-1]+'<b>'+(+d[2]||'')+'</b></span>';
+  if(r.lotePrimeiro){const n=r.loteN;return'<button class="item'+(r.excluido?' excl':'')+'" data-a="verLote" data-lote="'+r.lote+'">'+dt+icCat('outros')+'<span class="t"><b>Saldos importados'+(r.origem?' do '+esc(r.origem):'')+'</b><small>'+n+' saldo'+(n>1?'s':'')+' entre pessoas'+(r.excluido?' · excluídos':'')+'</small></span></button>'}
+  if(r.tipo==='saldo')return'<button class="item'+(r.excluido?' excl':'')+'" data-a="verReg" data-id="'+r.id+'">'+dt+icCat('outros')+'<span class="t"><b>'+esc(nome(r.de))+' devia a '+esc(nomeObj(r.para))+'</b><small>saldo importado</small></span><span class="v"><b class="n">'+fmt(r.valor,r.moeda)+'</b></span></button>';
   if(r.tipo==='conv')return'<button class="item'+(r.excluido?' excl':'')+'" data-a="verReg" data-id="'+r.id+'">'+dt+icCat('outros')+'<span class="t"><b>Saldos convertidos de '+r.de+' para '+r.para+'</b><small>1 '+r.de+' = '+fmtTaxa(r.taxa)+' '+r.para+(r.origem?' · '+esc(r.origem):'')+'</small></span></button>';
   if(r.tipo==='pag'){const e=efetivo(r);return'<button class="item'+(r.excluido?' excl':'')+'" data-a="verReg" data-id="'+r.id+'">'+dt+'<span class="cat" style="background:var(--brand2)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="var(--brand)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span><span class="t"><b>'+esc(nome(r.de))+' pagou '+esc(nomeObj(r.para))+'</b><small>'+(r.grupo?'':'sem grupo · ')+(r.conv?fmt(r.valor,r.moeda)+' convertido':'pagamento')+(r.excluido?' · excluído':'')+'</small></span><span class="v"><b class="n">'+fmt(e.valor,e.moeda)+'</b></span></button>'}
   const e=efetivo(r),pagou=Object.keys(r.pag);
@@ -362,7 +420,8 @@ function linhaReg(r,ctxMoeda){
   return'<button class="item'+(r.excluido?' excl':'')+'" data-a="verReg" data-id="'+r.id+'">'+dt+icCat(r.cat)+'<span class="t"><b>'+esc(r.desc)+(r.rep?'<span class="tag">repete</span>':'')+'</b><small class="n">'+esc(quem)+' '+fmt(r.valor,r.moeda)+(r.conv?' → '+fmt(e.total,e.moeda):'')+(r.excluido?' · excluída':'')+'</small></span><span class="v">'+v+'</span></button>'}
 function listaRegs(regs){
   if(!regs.length)return'<div class="lista"><div class="vazio">Nenhum lançamento.</div></div>';
-  const ord=regs.slice().sort((a,b)=>(b.data||'').localeCompare(a.data||'')||(b.criado||0)-(a.criado||0));
+  let ord=regs.slice().sort((a,b)=>(b.data||'').localeCompare(a.data||'')||(b.criado||0)-(a.criado||0));
+  const lotes={};ord=ord.filter(r=>{if(r.tipo!=='saldo'||!r.lote)return true;if(lotes[r.lote]){lotes[r.lote].loteN++;return false}lotes[r.lote]=Object.assign(Object.create(r),{lotePrimeiro:true,loteN:1,data:r.data,lote:r.lote,excluido:r.excluido,origem:r.origem});return true}).map(r=>r.tipo==='saldo'&&r.lote?lotes[r.lote]:r);
   let h='',mes='';const nm=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
   for(const r of ord){const m=(r.data||'').slice(0,7);if(m!==mes){if(mes)h+='</div>';mes=m;h+='<div class="mes">'+nm[(+m.slice(5,7)||1)-1]+' de '+m.slice(0,4)+'</div><div class="lista">'}h+=linhaReg(r)}
   return h+'</div>'}
@@ -372,9 +431,11 @@ function vGrupo(C,gid,aba){
   const st=C.ctx[gid],l=st.liq[EU]||{};
   let h='<a class="voltar" href="#/grupos">← Grupos</a><div style="display:flex;align-items:center;gap:12px"><span class="av" style="background:'+cor(g.id)+';border-radius:12px;width:46px;height:46px;font-size:19px" aria-hidden="true">'+esc(g.nome.charAt(0).toUpperCase())+'</span><div style="flex:1"><h1>'+esc(g.nome)+'</h1><span class="mute small">'+g.membros.map(nome).map(esc).join(', ')+'</span></div></div>';
   h+='<div class="card">'+(moedasDe(l).length?moedasDe(l).map(m=>'<div class="'+(l[m]>0?'pos':'neg')+'" style="font-weight:700">'+(l[m]>0?'Te devem ':'Você deve ')+'<span class="n">'+fmt(Math.abs(l[m]),m)+'</span> neste grupo</div>').join(''):'<b>Você está quite neste grupo.</b>')+
-    (st.rel.length?'<div class="small" style="margin-top:6px">'+st.rel.map(x=>'<div class="n">'+esc(nome(x.de))+' '+(x.de===EU?'deve':'deve')+' '+fmt(x.valor,x.moeda)+' a '+esc(nomeObj(x.para))+'</div>').join('')+'</div>':'')+'</div>';
+    (()=>{const meus=st.rel.filter(x=>x.de===EU||x.para===EU),outros=st.rel.length-meus.length;
+      return(meus.length?'<div class="small" style="margin-top:6px">'+meus.map(x=>'<div class="n">'+esc(nome(x.de))+' deve '+fmt(x.valor,x.moeda)+' a '+esc(nomeObj(x.para))+'</div>').join('')+'</div>':'')+
+      (outros?'<div class="small mute" style="margin-top:6px">+ '+outros+' saldo'+(outros>1?'s':'')+' entre as outras pessoas. <a href="#/g/'+gid+'/saldos">Ver todos</a></div>':'')})()+'</div>';
   const multi=new Set();for(const p in st.liq)for(const m in st.liq[p])if(st.liq[p][m])multi.add(m);
-  h+='<div class="acoes"><button class="btn" data-a="novaDesp" data-g="'+gid+'">Adicionar despesa</button><button class="btn alt" data-a="acertar" data-g="'+gid+'">Acertar</button>'+(multi.size>1||[...multi].some(m=>m!==g.moeda)?'<button class="btn alt" data-a="converterGrupo" data-g="'+gid+'">Converter saldos</button>':'')+'</div>';
+  h+='<div class="acoes"><button class="btn" data-a="novaDesp" data-g="'+gid+'">Adicionar despesa</button><button class="btn alt" data-a="acertar" data-g="'+gid+'">Acertar</button>'+(multi.size>1||[...multi].some(m=>m!==g.moeda)?'<button class="btn alt" data-a="converterGrupo" data-g="'+gid+'">Converter saldos</button>':'')+'<button class="btn alt" data-a="importarSw" data-g="'+gid+'">Importar do Splitwise</button></div>';
   h+='<div class="seg" role="tablist">'+[['despesas','Lançamentos'],['saldos','Saldos'],['resumo','Resumo'],['config','Configurar']].map(([k,t])=>'<button aria-pressed="'+(aba===k)+'" data-a="aba" data-g="'+gid+'" data-aba="'+k+'">'+t+'</button>').join('')+'</div>';
   const regs=D.regs.filter(r=>r.grupo===gid);
   if(aba==='despesas'){const vis=regs.filter(r=>!r.excluido),ex=regs.filter(r=>r.excluido);h+=listaRegs(vis);if(ex.length)h+='<details><summary>Excluídos ('+ex.length+')</summary>'+listaRegs(ex)+'</details>'}
@@ -392,7 +453,7 @@ function resumoGrupo(desp){
     Object.entries(o.cats).sort((a,b)=>b[1]-a[1]).map(([k,v])=>'<div style="margin:8px 0"><div style="display:flex;justify-content:space-between;font-size:14px"><span>'+catInfo(k)[1]+'</span><b class="n">'+fmt(v,m)+'</b></div><div class="barra"><b style="width:'+(100*v/mx).toFixed(1)+'%;background:'+catInfo(k)[2]+'"></b></div></div>').join('')+'</div>'}).join('')}
 function configGrupo(g){
   return'<div class="card"><label for="cgNome">Nome</label><input id="cgNome" value="'+esc(g.nome)+'">'+
-  '<div class="l2"><div><label for="cgMoeda">Moeda do grupo</label><select id="cgMoeda">'+MOEDAS.map(m=>'<option'+(m===g.moeda?' selected':'')+'>'+m+'</option>').join('')+'</select></div>'+
+  '<div class="l2"><div><label for="cgMoeda">Moeda do grupo</label><select id="cgMoeda">'+opcoesMoeda(g.moeda,moedasUsadas())+'</select></div>'+
   '<div><label for="cgTipo">Tipo</label><select id="cgTipo">'+['Viagem','Casa','Casal','Outro'].map(t=>'<option'+(t===g.tipo?' selected':'')+'>'+t+'</option>').join('')+'</select></div></div>'+
   '<label class="opc"><input type="checkbox" id="cgSimp"'+(g.simplificar!==false?' checked':'')+'> <span><b>Simplificar dívidas</b><br><span class="mute small">Reorganiza as dívidas para o menor número de pagamentos, sem mudar o saldo de ninguém.</span></span></label>'+
   '<h3>Pessoas do grupo</h3><div class="chips" id="cgMembros">'+[EU,...D.pessoas.map(p=>p.id)].map(id=>'<button type="button" class="chip" data-id="'+id+'" aria-pressed="'+g.membros.includes(id)+'"'+(id===EU?' disabled':'')+'>'+esc(nome(id))+'</button>').join('')+'</div>'+
@@ -407,7 +468,7 @@ function vAmigo(C,pid){
   const porG=Object.keys(o).filter(k=>k[0]==='@');
   if(porG.length)h+='<div class="small mute" style="margin-top:6px">'+porG.map(k=>{const cid=k.slice(1),gg=grupo(cid);return moedasDe(o[k]).map(m=>'<div class="n">'+(cid==='_'?'Sem grupo':esc(gg?gg.nome:'?'))+': '+(o[k][m]>0?'te deve ':'você deve ')+fmt(Math.abs(o[k][m]),m)+'</div>').join('')}).join('')+'</div>';
   h+='</div><div class="acoes"><button class="btn" data-a="novaDesp" data-p="'+pid+'">Adicionar despesa</button><button class="btn alt" data-a="acertar" data-p="'+pid+'">Acertar</button></div>';
-  const regs=D.regs.filter(r=>!r.excluido&&(r.tipo==='pag'?(r.de===pid||r.para===pid):r.tipo==='desp'?(pid in r.pag||pid in r.part):false));
+  const regs=D.regs.filter(r=>!r.excluido&&(r.tipo==='pag'||r.tipo==='saldo'?(r.de===pid||r.para===pid):r.tipo==='desp'?(pid in r.pag||pid in r.part):false));
   h+='<h2>Lançamentos com '+esc(p.nome)+'</h2>'+listaRegs(regs);
   main.innerHTML=h}
 function vAtividade(){
@@ -415,7 +476,7 @@ function vAtividade(){
   h+='<div id="resBusca"></div><h2>Histórico</h2><div class="lista">'+(D.ativ.length?D.ativ.slice(0,150).map(a=>'<'+(a.ref?'button data-a="verReg" data-id="'+a.ref+'"':'div')+' class="item"><span class="t"><b style="font-weight:500">'+esc(a.txt)+'</b><small>'+new Date(a.em).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})+'</small></span></'+(a.ref?'button':'div')+'>').join(''):'<div class="vazio">Sem atividade.</div>')+'</div>';
   main.innerHTML=h;
   $('#busca').oninput=e=>{const q=e.target.value.trim().toLowerCase();if(!q){$('#resBusca').innerHTML='';return}
-    const rs=D.regs.filter(r=>{const s=[r.desc,r.nota,r.tipo==='pag'?nome(r.de)+' '+nome(r.para):'',...Object.keys(r.pag||{}).map(nome),...Object.keys(r.part||{}).map(nome),paraCampo(r.valor),r.grupo&&grupo(r.grupo)?grupo(r.grupo).nome:''].join(' ').toLowerCase();return s.includes(q)});
+    const rs=D.regs.filter(r=>{const s=[r.desc,r.nota,(r.tipo==='pag'||r.tipo==='saldo')?nome(r.de)+' '+nome(r.para):'',...Object.keys(r.pag||{}).map(nome),...Object.keys(r.part||{}).map(nome),paraCampo(r.valor),r.grupo&&grupo(r.grupo)?grupo(r.grupo).nome:''].join(' ').toLowerCase();return s.includes(q)});
     $('#resBusca').innerHTML='<h2>Resultados ('+rs.length+')</h2>'+listaRegs(rs.slice(0,100))}}
 
 /* ------------------------------ diálogo ------------------------------ */
@@ -439,7 +500,7 @@ function formPessoa(p,depois){
 function formGrupo(){
   const sel=new Set([EU]);
   const chips=()=>[EU,...D.pessoas.map(p=>p.id)].map(id=>'<button type="button" class="chip" data-id="'+id+'" aria-pressed="'+sel.has(id)+'"'+(id===EU?' disabled':'')+'>'+esc(nome(id))+'</button>').join('');
-  abrir('Novo grupo','<label for="gNome">Nome do grupo</label><input id="gNome" placeholder="Ex.: Viagem a Buenos Aires" autocomplete="off"><div class="l2"><div><label for="gTipo">Tipo</label><select id="gTipo"><option>Viagem</option><option>Casa</option><option>Casal</option><option>Outro</option></select></div><div><label for="gMoeda">Moeda do grupo</label><select id="gMoeda">'+MOEDAS.map(m=>'<option'+(m===D.cfg.moeda?' selected':'')+'>'+m+'</option>').join('')+'</select></div></div>'+
+  abrir('Novo grupo','<label for="gNome">Nome do grupo</label><input id="gNome" placeholder="Ex.: Viagem a Buenos Aires" autocomplete="off"><div class="l2"><div><label for="gTipo">Tipo</label><select id="gTipo"><option>Viagem</option><option>Casa</option><option>Casal</option><option>Outro</option></select></div><div><label for="gMoeda">Moeda do grupo</label><select id="gMoeda">'+opcoesMoeda(D.cfg.moeda,moedasUsadas())+'</select></div></div>'+
     '<p class="small mute" style="margin-top:6px">Despesas em outra moeda podem ser convertidas para a moeda do grupo pelo print da conversão.</p><h3>Quem participa</h3><div class="chips" id="gChips">'+chips()+'</div><div class="l3" style="margin-top:10px"><input id="gNova" placeholder="Adicionar pessoa nova" autocomplete="off"><button class="btn alt" id="gAdd" type="button">Adicionar</button></div><p class="erro" id="gErro"></p>',
     '<button class="btn alt" data-a="fechar">Cancelar</button><button class="btn" id="gOk">Criar grupo</button>');
   $('#gNome').focus();
@@ -498,12 +559,18 @@ function convWidget(px,obter){
 let _tess=null;
 function carregarTesseract(){return _tess=_tess||new Promise((ok,er)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';s.onload=()=>ok(window.Tesseract);s.onerror=er;document.head.append(s)})}
 async function prepararImagem(f){
-  const bmp=await createImageBitmap(f);let w=bmp.width,h=bmp.height;const esc2=w<1200?Math.min(3,1200/w):w>2600?2600/w:1;w=Math.round(w*esc2);h=Math.round(h*esc2);
-  const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.drawImage(bmp,0,0,w,h);
-  const im=x.getImageData(0,0,w,h),d=im.data;let soma=0;for(let i=0;i<d.length;i+=4){const g=.299*d[i]+.587*d[i+1]+.114*d[i+2];d[i]=d[i+1]=d[i+2]=g;soma+=g}
-  if(soma/(d.length/4)<110)for(let i=0;i<d.length;i+=4){d[i]=d[i+1]=d[i+2]=255-d[i]}
-  x.putImageData(im,0,0);return c}
-async function ocr(f){if(window.__OCR_TESTE)return window.__OCR_TESTE(f);const T=await carregarTesseract();const img=await prepararImagem(f);const r=await T.recognize(img,'por+eng');return r.data.text}
+  // devolve uma ou mais fatias (prints muito altos, como rolagens do Splitwise, são lidos em partes com sobreposição)
+  const bmp=await createImageBitmap(f);const esc2=bmp.width<1200?Math.min(3,1200/bmp.width):bmp.width>2600?2600/bmp.width:1;
+  const w=Math.round(bmp.width*esc2),H=Math.round(bmp.height*esc2),FATIA=3200,SOBRA=320,out=[];
+  for(let y0=0;y0<H;y0+=FATIA-SOBRA){const h=Math.min(FATIA,H-y0);
+    const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.drawImage(bmp,0,y0/esc2,bmp.width,h/esc2,0,0,w,h);
+    const im=x.getImageData(0,0,w,h),d=im.data;let soma=0;for(let i=0;i<d.length;i+=4){const g=.299*d[i]+.587*d[i+1]+.114*d[i+2];d[i]=d[i+1]=d[i+2]=g;soma+=g}
+    if(soma/(d.length/4)<110)for(let i=0;i<d.length;i+=4){d[i]=d[i+1]=d[i+2]=255-d[i]}
+    x.putImageData(im,0,0);out.push(c);if(y0+h>=H)break}
+  return out}
+let _wk=null;
+async function ocr(f){if(window.__OCR_TESTE)return window.__OCR_TESTE(f);const T=await carregarTesseract();const partes=await prepararImagem(f);
+  _wk=_wk||T.createWorker('por+eng');const w=await _wk;let txt='';for(const c of partes){const r=await w.recognize(c);txt+=r.data.text+'\n'}return txt}
 async function cotacao(de,para){
   try{const r=await fetch('https://api.frankfurter.dev/v1/latest?base='+de+'&symbols='+para);const j=await r.json();if(j.rates&&j.rates[para])return{taxa:j.rates[para],fonte:'BCE, '+dataBR(j.date)}}catch(e){}
   const r=await fetch('https://open.er-api.com/v6/latest/'+de);const j=await r.json();if(j.rates&&j.rates[para])return{taxa:j.rates[para],fonte:'ExchangeRate-API'};throw new Error('sem cotação')}
@@ -521,7 +588,7 @@ function formDespesa(r,gidIni,pidIni){
    '<label for="dGrupo">Grupo</label><select id="dGrupo"><option value="">Sem grupo</option>'+gsel.map(g=>'<option value="'+g.id+'"'+(g.id===f.grupo?' selected':'')+'>'+esc(g.nome)+'</option>').join('')+'</select>'+
    '<div id="dPartWrap"><label>Com quem</label><div class="chips" id="dPart"></div><div class="l3" style="margin-top:8px"><input id="dNova" placeholder="Pessoa nova" autocomplete="off"><button class="btn alt" type="button" id="dAdd">Adicionar</button></div></div>'+
    '<label for="dDesc">Descrição</label><input id="dDesc" autocomplete="off" value="'+esc(ed?r.desc:'')+'" placeholder="Ex.: Jantar">'+
-   '<div class="l3"><div><label for="dValor">Valor</label><input id="dValor" class="valor" inputmode="decimal" autocomplete="off" value="'+(ed?paraCampo(r.valor):'')+'" placeholder="0,00"></div><div><label for="dMoeda">Moeda</label><select id="dMoeda">'+MOEDAS.map(m=>'<option>'+m+'</option>').join('')+'</select></div></div>'+
+   '<div class="l3"><div><label for="dValor">Valor</label><input id="dValor" class="valor" inputmode="decimal" autocomplete="off" value="'+(ed?paraCampo(r.valor):'')+'" placeholder="0,00"></div><div><label for="dMoeda">Moeda</label><select id="dMoeda">'+opcoesMoeda(null,moedasUsadas())+'</select></div></div>'+
    convHTML('cv')+
    '<div class="l2"><div><label for="dData">Data</label><input type="date" id="dData" value="'+(ed?r.data:hoje())+'"></div><div><label for="dCat">Categoria</label><select id="dCat">'+CATS.map(c=>'<option value="'+c[0]+'"'+(ed&&r.cat===c[0]?' selected':'')+'>'+c[1]+'</option>').join('')+'</select></div></div>'+
    '<h3>Quem pagou</h3><div class="seg" id="dPagModo"><button type="button" data-m="um">Uma pessoa</button><button type="button" data-m="varios">Várias pessoas</button></div><div id="dPag"></div>'+
@@ -607,7 +674,7 @@ function formAcerto(opt){
   const ops=ids=>ids.map(id=>'<option value="'+id+'">'+esc(nome(id))+'</option>').join('');
   abrir('Acertar contas','<label for="aGrupo">Grupo</label><select id="aGrupo"><option value="">Sem grupo</option>'+D.grupos.filter(g=>!g.arquivado||g.id===gid).map(g=>'<option value="'+g.id+'"'+(g.id===gid?' selected':'')+'>'+esc(g.nome)+'</option>').join('')+'</select>'+
     '<div class="l2"><div><label for="aDe">Quem pagou</label><select id="aDe"></select></div><div><label for="aPara">Para quem</label><select id="aPara"></select></div></div>'+
-    '<div class="l3"><div><label for="aValor">Valor</label><input id="aValor" class="valor" inputmode="decimal" autocomplete="off" value="'+(v?paraCampo(v):'')+'"></div><div><label for="aMoeda">Moeda</label><select id="aMoeda">'+MOEDAS.map(x=>'<option>'+x+'</option>').join('')+'</select></div></div>'+
+    '<div class="l3"><div><label for="aValor">Valor</label><input id="aValor" class="valor" inputmode="decimal" autocomplete="off" value="'+(v?paraCampo(v):'')+'"></div><div><label for="aMoeda">Moeda</label><select id="aMoeda">'+opcoesMoeda(null,moedasUsadas())+'</select></div></div>'+
     convHTML('ca')+'<label for="aData">Data</label><input type="date" id="aData" value="'+hoje()+'"><label for="aNota">Observação</label><input id="aNota" placeholder="Ex.: Pix"><p class="erro" id="aErro" role="alert"></p>',
     '<button class="btn alt" data-a="fechar">Cancelar</button><button class="btn" id="aOk">Registrar pagamento</button>');
   const sDe=$('#aDe'),sPara=$('#aPara'),moeda=$('#aMoeda');
@@ -630,7 +697,7 @@ function formConverterGrupo(gid){
   const g=grupo(gid),st=calc().ctx[gid];const ms=new Set();for(const p in st.liq)for(const x in st.liq[p])if(st.liq[p][x])ms.add(x);
   const outras=[...ms].filter(x=>x!==g.moeda);
   abrir('Converter saldos','<p>Converte todas as dívidas do grupo em uma moeda para outra, usando a taxa do print. O saldo de cada pessoa é mantido, só muda a moeda.</p>'+
-    '<div class="l2"><div><label for="kDe">De</label><select id="kDe">'+[...ms].map(x=>'<option'+(x===outras[0]?' selected':'')+'>'+x+'</option>').join('')+'</select></div><div><label for="kPara">Para</label><select id="kPara">'+MOEDAS.map(x=>'<option'+(x===g.moeda?' selected':'')+'>'+x+'</option>').join('')+'</select></div></div>'+
+    '<div class="l2"><div><label for="kDe">De</label><select id="kDe">'+[...ms].map(x=>'<option'+(x===outras[0]?' selected':'')+'>'+x+'</option>').join('')+'</select></div><div><label for="kPara">Para</label><select id="kPara">'+opcoesMoeda(g.moeda,moedasUsadas())+'</select></div></div>'+
     '<p class="small mute" id="kTot"></p>'+convHTML('ck')+'<p class="erro" id="kErro"></p>',
     '<button class="btn alt" data-a="fechar">Cancelar</button><button class="btn" id="kOk">Converter</button>');
   const tot=()=>{const m=$('#kDe').value;let s=0;for(const p in st.liq){const v=st.liq[p][m]||0;if(v>0)s+=v}return s};
@@ -642,6 +709,74 @@ function formConverterGrupo(gid){
     const cv=W.ler();if(cv.erro||!cv.conv){$('#kErro').textContent=cv.erro||'Informe a taxa.';return}
     const reg={id:uid(),tipo:'conv',grupo:gid,de,para,taxa:cv.conv.total&&tot()?cv.conv.total/tot():cv.conv.taxa,origem:cv.conv.origem,detalhe:cv.conv.detalhe,data:hoje(),criado:Date.now(),coments:[]};
     D.regs.push(reg);log('Saldos de '+g.nome+' convertidos de '+de+' para '+para+' (1 '+de+' = '+fmtTaxa(reg.taxa)+' '+para+')',reg.id);salvar();fechar();render()}}
+
+/* ------------------------------ importar prints do Splitwise ------------------------------ */
+function formImportarSw(gidIni){
+  const S={listas:[],arqs:0};
+  const gs=D.grupos.filter(g=>!g.arquivado);
+  abrir('Importar do Splitwise',
+    '<p>Envie os prints da tela <b>Saldos</b> do grupo no Splitwise (no app: grupo › Saldos). Pode ser print com rolagem. Para pegar todas as dívidas entre as pessoas, envie a tela de cada participante; as dívidas repetidas entre os prints são juntadas.</p>'+
+    '<label for="iGrupo">Importar para</label><select id="iGrupo"><option value="">Novo grupo</option>'+gs.map(g=>'<option value="'+g.id+'"'+(g.id===gidIni?' selected':'')+'>'+esc(g.nome)+'</option>').join('')+'</select>'+
+    '<div id="iNovo"><div class="l2"><div><label for="iNome">Nome do novo grupo</label><input id="iNome" autocomplete="off" placeholder="Ex.: Eurasia"></div><div><label for="iMoeda">Moeda do grupo</label><select id="iMoeda">'+opcoesMoeda(D.cfg.moeda||'BRL',moedasUsadas())+'</select></div></div></div>'+
+    '<div class="acoes"><label class="btn" for="iArq" style="margin:0">Escolher prints</label><input type="file" id="iArq" accept="image/*" multiple hidden></div>'+
+    '<p class="small" id="iStatus" role="status"></p><div id="iRev"></div><p class="erro" id="iErro" role="alert"></p>',
+    '<button class="btn alt" data-a="fechar">Cancelar</button><button class="btn" id="iOk" disabled>Importar</button>');
+  const selG=$('#iGrupo');const novo=()=>{$('#iNovo').hidden=!!selG.value};selG.onchange=()=>{novo();revisar()};novo();
+  $('#iArq').onchange=async e=>{const fs=[...e.target.files];e.target.value='';if(!fs.length)return;
+    for(let i=0;i<fs.length;i++){$('#iStatus').textContent='Lendo print '+(i+1)+' de '+fs.length+'… (o primeiro demora um pouco mais)';
+      try{const t=await ocr(fs[i]);const l=lerSplitwise(t);S.listas.push(l);S.arqs++;if(!l.length)$('#iErro').textContent='Não achei dívidas em um dos prints. Confira se é a tela Saldos.'}
+      catch(err){$('#iErro').textContent='Não consegui ler um dos prints.'}}
+    $('#iStatus').textContent=S.arqs+' print'+(S.arqs>1?'s':'')+' lido'+(S.arqs>1?'s':'')+'. Pode adicionar mais.';revisar()};
+  function revisar(){
+    const J=juntarSplitwise(S.listas);S.J=J;const nomes=[...new Set(J.itens.flatMap(x=>[x.de,x.para]))];S.nomes=nomes;
+    if(!J.itens.length){$('#iRev').innerHTML='';$('#iOk').disabled=true;return}
+    const g=selG.value?grupo(selG.value):null;
+    const cand=[EU,...D.pessoas.map(p=>p.id)];
+    const sugere=n=>{const k=normNome(n);if(D.cfg.meuNome&&normNome(D.cfg.meuNome)===k)return EU;
+      const pool=(g?g.membros:[]).concat(cand.filter(x=>!g||!g.membros.includes(x)));
+      let m=pool.find(id=>id!==EU&&normNome(nome(id))===k);if(m)return m;
+      const pri=k.split(' ')[0];m=pool.find(id=>id!==EU&&normNome(nome(id)).split(' ')[0]===pri);return m||'+'};
+    S.map=S.map||{};
+    if(!S.eu){S.eu=nomes.find(n=>D.cfg.meuNome&&normNome(n)===normNome(D.cfg.meuNome))||''}
+    let h='<h3>Quem é você nesta lista?</h3><select id="iEu"><option value="">Escolha…</option>'+nomes.map(n=>'<option'+(n===S.eu?' selected':'')+'>'+esc(n)+'</option>').join('')+'</select>';
+    h+='<h3>Pessoas</h3>'+nomes.filter(n=>n!==S.eu).map(n=>{const v=S.map[n]||sugere(n);S.map[n]=v;
+      return'<div class="linha"><span class="nm">'+esc(n)+'</span><select data-nome="'+esc(n)+'" style="width:auto;max-width:55%">'+'<option value="+"'+(v==='+'?' selected':'')+'>Nova pessoa</option>'+D.pessoas.map(p=>'<option value="'+p.id+'"'+(p.id===v?' selected':'')+'>'+esc(p.nome)+'</option>').join('')+'</select></div>'}).join('');
+    const ms=[...new Set(J.itens.map(x=>x.moeda))];
+    h+='<h3>'+J.itens.length+' saldos encontrados</h3><p class="small mute">Moedas: '+ms.join(', ')+'. Desmarque o que não quiser importar.</p>';
+    if(J.conflitos.length)h+='<p class="aviso">Alguns valores diferem entre os prints; confira os marcados.</p>';
+    h+='<div class="lista">'+J.itens.map((x,i)=>'<label class="item" style="cursor:pointer"><input type="checkbox" data-i="'+i+'" checked style="width:20px;height:20px"><span class="t"><b style="font-weight:500">'+esc(x.de)+' deve a '+esc(x.para)+'</b><small>'+(x.vezes>1?'confirmado em '+x.vezes+' leituras':'visto em 1 print')+(x.alt?' · <span class="neg">outros valores lidos: '+x.alt.map(v=>fmt(v,x.moeda)).join(', ')+'</span>':'')+'</small></span><span class="v"><b class="n">'+fmt(x.valor,x.moeda)+'</b></span></label>').join('')+'</div>';
+    const ant=g&&D.regs.some(r=>r.grupo===g.id&&r.tipo==='saldo'&&!r.excluido);
+    if(ant)h+='<label class="opc"><input type="checkbox" id="iSubst" checked> <span>Excluir os saldos importados antes neste grupo (eles podem ser restaurados)</span></label>';
+    h+='<p class="small mute">Os saldos entram como dívidas entre as pessoas, sem despesas. Depois é só lançar as novas despesas normalmente.</p>';
+    $('#iRev').innerHTML=h;$('#iOk').disabled=false;
+    $('#iEu').onchange=e=>{S.eu=e.target.value;revisar()};
+    $('#iRev').querySelectorAll('select[data-nome]').forEach(sl=>sl.onchange=()=>{S.map[sl.dataset.nome]=sl.value})}
+  $('#iOk').onclick=()=>{const err=$('#iErro');err.textContent='';const J=S.J;if(!J||!J.itens.length)return;
+    if(!S.eu){err.textContent='Diga quem é você na lista.';$('#iEu').focus();return}
+    let gid=selG.value||null;
+    if(!gid&&!$('#iNome').value.trim()){err.textContent='Dê um nome ao novo grupo.';$('#iNome').focus();return}
+    const marc=new Set([...$('#iRev').querySelectorAll('input[data-i]')].filter(c=>c.checked).map(c=>+c.dataset.i));
+    if(!marc.size){err.textContent='Nenhum saldo marcado.';return}
+    D.cfg.meuNome=S.eu;
+    const ids={[S.eu]:EU};
+    for(const n of S.nomes){if(n===S.eu)continue;let v=S.map[n];
+      if(!v||v==='+'){const ex=D.pessoas.find(p=>normNome(p.nome)===normNome(n));if(ex)v=ex.id;else{v=uid();D.pessoas.push({id:v,nome:n});log('Pessoa adicionada: '+n)}}ids[n]=v}
+    if(!gid){const g={id:uid(),nome:$('#iNome').value.trim(),tipo:'Viagem',moeda:$('#iMoeda').value,membros:[...new Set(Object.values(ids))],simplificar:false,criado:Date.now()};
+      if(!g.membros.includes(EU))g.membros.unshift(EU);D.grupos.push(g);gid=g.id;log('Grupo criado na importação: '+g.nome)}
+    else{const g=grupo(gid);for(const id of Object.values(ids))if(!g.membros.includes(id))g.membros.push(id);
+      if($('#iSubst')&&$('#iSubst').checked)D.regs.forEach(r=>{if(r.grupo===gid&&r.tipo==='saldo'&&!r.excluido)r.excluido=true})}
+    const lote=uid(),agora=Date.now(),data=hoje();let n=0;
+    J.itens.forEach((x,i)=>{if(!marc.has(i))return;const de=ids[x.de],para=ids[x.para];if(!de||!para||de===para)return;
+      D.regs.push({id:uid(),tipo:'saldo',grupo:gid,de,para,valor:x.valor,moeda:x.moeda,data,origem:'Splitwise',lote,criado:agora+n,coments:[]});n++});
+    log(n+' saldos importados do Splitwise em '+grupo(gid).nome);salvar();fechar();location.hash='#/g/'+gid+'/saldos';render()};
+}
+function verLote(lote){
+  const rs=D.regs.filter(r=>r.lote===lote);if(!rs.length)return;const g=rs[0].grupo?grupo(rs[0].grupo):null,exc=rs.every(r=>r.excluido);
+  abrir('Saldos importados',(exc?'<p class="aviso">Esta importação foi excluída e não conta nos saldos.</p>':'')+'<p class="small mute">'+rs.length+' saldos importados'+(rs[0].origem?' do '+esc(rs[0].origem):'')+' em '+dataBR(rs[0].data)+(g?' · '+esc(g.nome):'')+'</p><div class="lista">'+
+    rs.map(r=>'<div class="item"><span class="t"><b style="font-weight:500">'+esc(nome(r.de))+' devia a '+esc(nomeObj(r.para))+'</b></span><span class="v"><b class="n">'+fmt(r.valor,r.moeda)+'</b></span></div>').join('')+'</div>',
+    exc?'<button class="btn" id="lRest">Restaurar</button>':'<button class="btn del" id="lDel">Excluir importação</button><span class="sp"></span><button class="btn alt" data-a="fechar">Fechar</button>');
+  if($('#lDel'))$('#lDel').onclick=()=>{if(!confirm('Excluir os '+rs.length+' saldos desta importação? Dá para restaurar depois.'))return;rs.forEach(r=>r.excluido=true);log('Importação do Splitwise excluída ('+rs.length+' saldos)');salvar();fechar();render()};
+  if($('#lRest'))$('#lRest').onclick=()=>{rs.forEach(r=>delete r.excluido);log('Importação do Splitwise restaurada ('+rs.length+' saldos)');salvar();fechar();render()}}
 
 /* ------------------------------ detalhe do lançamento ------------------------------ */
 function verReg(id){
@@ -655,16 +790,17 @@ function verReg(id){
     h+='<h3>Parte de cada um</h3>'+Object.entries(e.part).map(([k,v])=>'<div class="linha">'+avatar(k)+'<span class="nm">'+esc(nome(k))+'</span><span class="n">'+fmt(v,e.moeda)+'</span></div>').join('');
     if(r.div)h+='<p class="small mute">Divisão: '+({igual:'igualmente',exato:'por valores',pct:'por percentual',cotas:'por cotas',ajuste:'igual com ajustes'}[r.div.modo])+'</p>'}
   else if(r.tipo==='pag'){const e=efetivo(r);h+='<b style="font-size:20px">'+esc(nome(r.de))+' pagou '+esc(nomeObj(r.para))+'</b><br><span class="n" style="font-size:24px;font-weight:800">'+fmt(r.valor,r.moeda)+'</span><p class="small mute">'+dataBR(r.data)+' · '+(g?esc(g.nome):'sem grupo')+'</p>'+(r.conv?'<div class="conv"><b>Convertido: <span class="n">'+fmt(e.valor,e.moeda)+'</span></b><br><span class="small n">1 '+r.moeda+' = '+fmtTaxa(r.conv.taxa)+' '+r.conv.para+' · origem: '+esc(r.conv.origem||'manual')+'</span></div>':'')}
+  else if(r.tipo==='saldo')h+='<b style="font-size:20px">'+esc(nome(r.de))+' devia a '+esc(nomeObj(r.para))+'</b><br><span class="n" style="font-size:24px;font-weight:800">'+fmt(r.valor,r.moeda)+'</span><p class="small mute">Saldo importado'+(r.origem?' do '+esc(r.origem):'')+' em '+dataBR(r.data)+(g?' · '+esc(g.nome):'')+'.'+(r.lote?' <button class="btn sm alt" data-a="verLote" data-lote="'+r.lote+'">Ver a importação inteira</button>':'')+'</p>';
   else h+='<b>Conversão de saldos</b><p>'+(g?esc(g.nome)+': ':'')+'dívidas em '+r.de+' convertidas para '+r.para+' em '+dataBR(r.data)+'.</p><p class="n">1 '+r.de+' = '+fmtTaxa(r.taxa)+' '+r.para+(r.origem?' · origem: '+esc(r.origem):'')+'</p>';
   if(r.nota)h+='<h3>Observação</h3><p>'+esc(r.nota)+'</p>';
   h+='<h3>Comentários</h3>'+((r.coments||[]).map(c=>'<div class="coment">'+esc(c.txt)+'<br><span class="mute small">'+new Date(c.em).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})+'</span></div>').join('')||'<p class="small mute">Nenhum.</p>')+
     '<div class="l3"><input id="cTxt" placeholder="Escrever comentário" autocomplete="off"><button class="btn alt" id="cOk" type="button">Enviar</button></div>';
   if(r.excluido)h='<p class="aviso">Este lançamento foi excluído e não conta nos saldos.</p>'+h;
-  abrir(r.tipo==='desp'?'Despesa':r.tipo==='pag'?'Pagamento':'Conversão',h,
+  abrir(r.tipo==='desp'?'Despesa':r.tipo==='pag'?'Pagamento':r.tipo==='saldo'?'Saldo importado':'Conversão',h,
     r.excluido?'<button class="btn" id="rRest">Restaurar</button>':'<button class="btn del" id="rDel">Excluir</button><span class="sp"></span>'+(r.tipo==='desp'?'<button class="btn" id="rEd">Editar</button>':'<button class="btn alt" data-a="fechar">Fechar</button>'));
   const envia=()=>{const t=$('#cTxt').value.trim();if(!t)return;r.coments=r.coments||[];r.coments.push({txt:t,em:Date.now()});salvar();verReg(id)};
   $('#cOk').onclick=envia;$('#cTxt').onkeydown=e=>{if(e.key==='Enter')envia()};
-  const tit=r.tipo==='desp'?r.desc:r.tipo==='pag'?'pagamento de '+nome(r.de):'conversão de saldos';
+  const tit=r.tipo==='desp'?r.desc:r.tipo==='pag'?'pagamento de '+nome(r.de):r.tipo==='saldo'?'saldo importado ('+nome(r.de)+' → '+nome(r.para)+')':'conversão de saldos';
   if($('#rDel'))$('#rDel').onclick=()=>{if(!confirm('Excluir este lançamento? Ele pode ser restaurado depois.'))return;r.excluido=true;log('Excluído: '+tit,r.id);salvar();fechar();render()};
   if($('#rRest'))$('#rRest').onclick=()=>{delete r.excluido;log('Restaurado: '+tit,r.id);salvar();fechar();render()};
   if($('#rEd'))$('#rEd').onclick=()=>formDespesa(r)}
@@ -675,7 +811,8 @@ function exportar(gid){
   const q=s=>'"'+String(s==null?'':s).replace(/"/g,'""')+'"',n=c=>((c||0)/100).toFixed(2).replace('.',',');
   const cab=['Data','Tipo','Descrição','Categoria','Valor','Moeda','Taxa','Valor convertido','Moeda do saldo','Pagou',...g.membros.map(m=>'Parte de '+nome(m))];
   const linhas=[cab.map(q).join(';')];
-  for(const r of regs){if(r.tipo==='conv'){linhas.push([r.data,'conversão','Saldos '+r.de+' → '+r.para,'','',r.de,fmtTaxa(r.taxa),'',r.para,''].map(q).join(';'));continue}
+  for(const r of regs){if(r.tipo==='saldo'){linhas.push([r.data,'saldo importado',nome(r.de)+' → '+nome(r.para),'',n(r.valor),r.moeda,'','',r.moeda,'',...g.membros.map(()=>'')].map(q).join(';'));continue}
+    if(r.tipo==='conv'){linhas.push([r.data,'conversão','Saldos '+r.de+' → '+r.para,'','',r.de,fmtTaxa(r.taxa),'',r.para,''].map(q).join(';'));continue}
     const e=efetivo(r);
     if(r.tipo==='pag'){linhas.push([r.data,'pagamento',nome(r.de)+' → '+nome(r.para),'',n(r.valor),r.moeda,r.conv?fmtTaxa(r.conv.taxa):'',r.conv?n(e.valor):'',e.moeda,nome(r.de),...g.membros.map(()=>'')].map(q).join(';'));continue}
     linhas.push([r.data,'despesa',r.desc,catInfo(r.cat)[1],n(r.valor),r.moeda,r.conv?fmtTaxa(r.conv.taxa):'',r.conv?n(e.total):'',e.moeda,Object.keys(r.pag).map(nome).join(' + '),...g.membros.map(m=>e.part[m]?n(e.part[m]):'')].map(q).join(';'))}
@@ -690,13 +827,15 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
   else if(a==='novaDesp')formDespesa(null,ds.g||null,ds.p||null);
   else if(a==='acertar')formAcerto({g:ds.g,p:ds.p,de:ds.de,para:ds.para,v:ds.v?+ds.v:null,m:ds.m});
   else if(a==='converterGrupo')formConverterGrupo(ds.g);
+  else if(a==='importarSw')formImportarSw(ds.g||null);
+  else if(a==='verLote')verLote(ds.lote);
   else if(a==='verReg')verReg(ds.id);
   else if(a==='aba')location.hash='#/g/'+ds.g+'/'+ds.aba;
   else if(a==='exportar')exportar(ds.g);
   else if(a==='arquivar'){const g=grupo(ds.g);g.arquivado=!g.arquivado;log('Grupo '+(g.arquivado?'arquivado':'desarquivado')+': '+g.nome);salvar();render()}
   else if(a==='salvarGrupo'){const g=grupo(ds.g),n=$('#cgNome').value.trim();if(!n){$('#cgErro').textContent='Informe o nome.';return}
     const novos=[...document.querySelectorAll('#cgMembros .chip')].filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.id);
-    const st=calc().ctx[g.id];const usados=new Set();D.regs.filter(r=>r.grupo===g.id&&!r.excluido).forEach(r=>{if(r.tipo==='desp'){Object.keys(r.pag).forEach(x=>usados.add(x));Object.keys(r.part).forEach(x=>usados.add(x))}else if(r.tipo==='pag'){usados.add(r.de);usados.add(r.para)}});
+    const st=calc().ctx[g.id];const usados=new Set();D.regs.filter(r=>r.grupo===g.id&&!r.excluido).forEach(r=>{if(r.tipo==='desp'){Object.keys(r.pag).forEach(x=>usados.add(x));Object.keys(r.part).forEach(x=>usados.add(x))}else if(r.tipo==='pag'||r.tipo==='saldo'){usados.add(r.de);usados.add(r.para)}});
     const tirados=g.membros.filter(m=>!novos.includes(m)&&usados.has(m));if(tirados.length){$('#cgErro').textContent=tirados.map(nome).join(', ')+' tem lançamentos no grupo e não pode sair.';return}
     Object.assign(g,{nome:n,moeda:$('#cgMoeda').value,tipo:$('#cgTipo').value,simplificar:$('#cgSimp').checked,membros:novos});log('Grupo atualizado: '+n);salvar();render()}
 });

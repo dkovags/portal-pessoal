@@ -27,6 +27,12 @@ Divisão de despesas no estilo do Splitwise, publicada em `pessoal.kovags.com/sp
 - **Conversão pelo print:** numa despesa, num acerto ou na conversão dos saldos de um grupo, o print da conversão
   (Wise, banco, cartão) é lido no próprio navegador com Tesseract.js. O app oferece a taxa efetiva (valor pago ÷ valor
   recebido, já com tarifas) e o câmbio escrito no print; também aceita taxa digitada ou cotação de referência (BCE).
+- **Importar do Splitwise:** lê os prints da tela Saldos de um grupo (pode ser print com rolagem; imagens altas são
+  lidas em fatias com sobreposição), junta as dívidas repetidas entre os prints de cada participante, corrige ruídos
+  de leitura nos nomes, pede para você indicar quem é você e ligar os nomes às pessoas, e lança tudo como saldos
+  iniciais (tipo `saldo`), agrupados por importação e com opção de excluir ou restaurar a importação inteira.
+- **Moedas:** todas as moedas ISO 4217 (lista do navegador, com nome em português), com as já usadas e as mais
+  comuns no topo. Moedas sem centavos no padrão (HUF, JPY…) mostram os centavos quando o valor os tem.
 - **Acesso e dados:** mesmo login Google do DizTudo (Neon Auth do projeto `diztudo`); só `kovags@gmail.com` entra.
   Os dados ficam em `public.splitapp` (um registro por usuário, campo `dados` em JSONB), com a mesma RLS de `estado`.
 - **Teste local:** `python3 -m http.server` na raiz e abrir `http://localhost:8000/splitapp/?local=1` (dados no
