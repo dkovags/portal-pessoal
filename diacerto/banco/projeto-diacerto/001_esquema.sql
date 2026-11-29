@@ -30,7 +30,10 @@ create table diacerto.diaristas (
   desconto_pacote numeric(4,3) not null default 0 check (desconto_pacote between 0 and 0.30),
   verificacao_data text,
   verificacao_resultado text,
-  leva_materiais boolean not null default false
+  leva_materiais boolean not null default false,
+  agenda_semanal jsonb not null default '{}',
+  folgas text[] not null default '{}',
+  pausado_ate date
 );
 
 create table diacerto.disponibilidade (
@@ -281,3 +284,27 @@ create table diacerto.interesses_agenda (
   criado_em timestamptz not null default now(),
   primary key (cliente_id, diarista_id)
 );
+
+-- Agendamento recorrente (RF08): a série gera os pedidos das próximas semanas.
+create table diacerto.recorrencias (
+  id text primary key,
+  cliente_id text not null references diacerto.clientes(id),
+  diarista_id text not null references diacerto.diaristas(id),
+  inicio date not null,
+  dia_semana smallint not null check (dia_semana between 0 and 6),
+  hora_inicio smallint not null,
+  duracao text not null check (duracao in ('diaria', 'meiaDiaria')),
+  frequencia text not null check (frequencia in ('semanal', 'quinzenal')),
+  metodo text not null default 'pix' check (metodo in ('pix', 'cartao')),
+  imovel jsonb,
+  tarefas text[] not null default '{}',
+  materiais text not null default 'cliente' check (materiais in ('cliente', 'profissional')),
+  instrucoes text not null default '' check (length(instrucoes) <= 300),
+  observacoes text not null default '',
+  ativa boolean not null default true,
+  criada_em timestamptz not null default now(),
+  encerrada_em timestamptz,
+  pulos jsonb not null default '[]'
+);
+
+alter table diacerto.atendimentos add column recorrencia_id text references diacerto.recorrencias(id);

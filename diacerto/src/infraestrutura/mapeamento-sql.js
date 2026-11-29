@@ -13,6 +13,7 @@ export function diaristaDeLinha(l) {
     verificacao: l.verificacao_data ? { data: l.verificacao_data, resultado: l.verificacao_resultado } : null,
     avaliacoes: (l.avaliacoes ?? []).map((a) => ({ nota: Number(a.nota), texto: a.texto, autor: a.autor, mes: a.mes })),
     levaMateriais: Boolean(l.leva_materiais),
+    agendaSemanal: l.agenda_semanal ?? {}, folgas: l.folgas ?? [], pausadoAte: l.pausado_ate ?? null,
   };
 }
 
@@ -24,6 +25,7 @@ export function linhaDeDiarista(d) {
     desconto_pacote: d.precos.descontoPacote,
     verificacao_data: d.verificacao?.data ?? null, verificacao_resultado: d.verificacao?.resultado ?? null,
     leva_materiais: Boolean(d.levaMateriais),
+    agenda_semanal: d.agendaSemanal ?? {}, folgas: d.folgas ?? [], pausado_ate: d.pausadoAte ?? null,
   };
 }
 
@@ -40,7 +42,7 @@ export function atendimentoDeLinha(l) {
     cancelamento: l.cancelado_por ? { por: l.cancelado_por, em: l.cancelado_em ? new Date(l.cancelado_em) : null,
       motivo: l.motivo_cancelamento ?? '', tardio: Boolean(l.cancelamento_tardio) } : null,
     substitutoId: l.substituto_id ?? null, substituicaoRecusada: Boolean(l.substituicao_recusada),
-    cupomCodigo: l.cupom_codigo ?? null, ...(l.criado_em ? { criadoEm: new Date(l.criado_em) } : {}),
+    cupomCodigo: l.cupom_codigo ?? null, recorrenciaId: l.recorrencia_id ?? null, ...(l.criado_em ? { criadoEm: new Date(l.criado_em) } : {}),
     repasse: l.repasse_status ? { status: l.repasse_status, liberarEm: new Date(l.repasse_liberar_em),
       decididoEm: l.repasse_decidido_em ? new Date(l.repasse_decidido_em) : null, origem: l.repasse_origem ?? null } : null,
     valores: {
@@ -64,7 +66,7 @@ export function linhaDeAtendimento(a) {
     cancelado_em: a.cancelamento?.em ? new Date(a.cancelamento.em).toISOString() : null,
     motivo_cancelamento: a.cancelamento?.motivo ?? '', cancelamento_tardio: Boolean(a.cancelamento?.tardio),
     substituto_id: a.substitutoId ?? null, substituicao_recusada: Boolean(a.substituicaoRecusada),
-    cupom_codigo: a.cupomCodigo ?? null, ...(a.criadoEm ? { criado_em: new Date(a.criadoEm).toISOString() } : {}),
+    cupom_codigo: a.cupomCodigo ?? null, recorrencia_id: a.recorrenciaId ?? null, ...(a.criadoEm ? { criado_em: new Date(a.criadoEm).toISOString() } : {}),
     repasse_status: a.repasse?.status ?? null,
     repasse_liberar_em: a.repasse?.liberarEm ? new Date(a.repasse.liberarEm).toISOString() : null,
     repasse_decidido_em: a.repasse?.decididoEm ? new Date(a.repasse.decididoEm).toISOString() : null,
@@ -137,4 +139,17 @@ export const linhaDeCupom = (c) => ({
   valido_ate: new Date(c.validoAte).toISOString(), limite_por_cliente: c.limitePorCliente, orcamento_mensal: c.orcamentoMensal ?? null,
   apenas_novos_clientes: Boolean(c.apenasNovosClientes), ativo: Boolean(c.ativo), cliente_id: c.clienteId ?? null,
   indicador_id: c.indicadorId ?? null, origem_atendimento_id: c.origemAtendimentoId ?? null,
+});
+
+export const recorrenciaDeLinha = (l) => ({
+  id: l.id, clienteId: l.cliente_id, diaristaId: l.diarista_id, inicio: l.inicio, diaDaSemana: l.dia_semana, horaInicio: l.hora_inicio,
+  duracao: l.duracao, frequencia: l.frequencia, metodo: l.metodo, imovel: l.imovel ?? null, tarefas: l.tarefas ?? [], materiais: l.materiais,
+  instrucoes: l.instrucoes ?? '', observacoes: l.observacoes ?? '', ativa: Boolean(l.ativa), criadaEm: new Date(l.criada_em),
+  encerradaEm: l.encerrada_em ? new Date(l.encerrada_em) : null, pulos: l.pulos ?? [],
+});
+export const linhaDeRecorrencia = (r) => ({
+  id: r.id, cliente_id: r.clienteId, diarista_id: r.diaristaId, inicio: r.inicio, dia_semana: r.diaDaSemana, hora_inicio: r.horaInicio,
+  duracao: r.duracao, frequencia: r.frequencia, metodo: r.metodo, imovel: r.imovel ?? null, tarefas: r.tarefas ?? [], materiais: r.materiais,
+  instrucoes: r.instrucoes ?? '', observacoes: r.observacoes ?? '', ativa: Boolean(r.ativa), criada_em: new Date(r.criadaEm).toISOString(),
+  encerrada_em: r.encerradaEm ? new Date(r.encerradaEm).toISOString() : null, pulos: r.pulos ?? [],
 });

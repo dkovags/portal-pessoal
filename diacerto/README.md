@@ -62,6 +62,7 @@ a raiz (`apresentacao/api/funcao.js`) usa os repositórios Postgres.
 
 - Projeto atual: `banco/projeto-diacerto/001_esquema.sql` (esquema) e `002_carga_ficticia.sql`
   (gerado por `node banco/gerar-carga.js`).
+- `banco/projeto-diacerto/010`: agenda semanal, folgas, pausa e recorrências (só acrescenta).
 - `banco/projeto-diacerto/009`: cupons com regras, cupom no atendimento e avisos de agenda (só acrescenta).
 - `banco/projeto-diacerto/008`: quem cancelou, quando, motivo e substituição (só acrescenta).
 - `banco/projeto-diacerto/007`: local do atendimento, escopo do pedido e repasse com prazo (só acrescenta).
@@ -126,6 +127,13 @@ a raiz (`apresentacao/api/funcao.js`) usa os repositórios Postgres.
   chega; quando esse atendimento é concluído sem contestação, quem indicou ganha um crédito pessoal de R$ 30 (válido
   por 6 meses). O cliente pede "avise-me" quando a profissional não tem horários, e recebe um aviso quando ela abre
   um dia novo.
+- **Agenda semanal (RF09):** a diarista define o horário de cada dia da semana (os dias abrem sozinhos nos próximos
+  60 dias), abre dias avulsos, marca folgas (não em dia com pedido) e pausa o perfil por até 120 dias (some da
+  busca; o que já está marcado continua). Dia novo aberto avisa quem pediu aviso.
+- **Recorrência (RF08):** na reserva, "toda semana" ou "a cada 15 dias". A série cria os pedidos das próximas 4
+  semanas e vai criando os seguintes quando cliente ou diarista abrem o app; data que não dá (folga, pausa, limite
+  semanal) fica registrada e o cliente é avisado. A diarista aceita a série de uma vez; o cliente encerra quando
+  quiser (os não aceitos são cancelados sem custo).
 - **Pacote (`#/pacote/<diarista>`, `#/pacotes`):** compra explícita, paga de uma vez, com preço e política de
   cancelamento travados na compra. O saldo é calculado pelos atendimentos ligados ao pacote: pedido recusado ou
   cancelado no prazo devolve o atendimento; cancelado fora do prazo gasta o atendimento, paga a parte da

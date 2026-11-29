@@ -15,3 +15,5 @@ export * from './local.js';
 export * from './escopo.js';
 export * from './cancelamento.js';
 export * from './cupom.js';
+export * from './agenda.js';
+export * from './recorrencia.js';

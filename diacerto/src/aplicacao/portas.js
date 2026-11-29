@@ -7,7 +7,9 @@
  * @property {string[]} regioes @property {string[]} tarefas @property {string} naoFaz
  * @property {number} anosExperiencia
  * @property {{diaria:number, meiaDiaria:number, transporte:number, descontoPacote:number}} precos
- * @property {Record<string,{inicio:number, fim:number}>} disponibilidade chave = data AAAA-MM-DD
+ * @property {Record<string,{inicio:number, fim:number}>} disponibilidade dias avulsos abertos, chave = data AAAA-MM-DD
+ * @property {Record<number,{inicio:number, fim:number}>} [agendaSemanal] RF09: 0 = domingo
+ * @property {string[]} [folgas] RF09 @property {string|null} [pausadoAte] RF09
  * @property {{data:string, resultado:string}} verificacao
  * @property {{nota:number, texto:string, autor:string, mes:string}[]} avaliacoes
  */
@@ -23,6 +25,12 @@
  * @typedef {object} RepositorioCupons
  * @property {(codigo:string) => Promise<any|null>} obter @property {() => Promise<any[]>} listar
  * @property {(c:any) => Promise<void>} salvar
+ */
+/**
+ * Séries de atendimento recorrente (RF08).
+ * @typedef {object} RepositorioRecorrencias
+ * @property {(id:string) => Promise<any|null>} obter @property {(clienteId:string) => Promise<any[]>} listarPorCliente
+ * @property {() => Promise<any[]>} listarAtivas @property {(r:any) => Promise<void>} salvar
  */
 /**
  * Pedidos de aviso de agenda aberta (RF10).

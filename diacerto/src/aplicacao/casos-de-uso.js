@@ -6,6 +6,7 @@ import {
   concluirPelaDiarista, confirmarConclusao, contestarConclusao, prazoDeContestacaoAberto, novaOcorrencia,
   resolverOcorrencia, canceladoPeloCliente, cancelarPelaDiarista, registrarFalta, registrarAusencia,
   substituicaoAberta, escopoParaSubstituta, CANCELADO_POR, validarUsoDoCupom, normalizarCodigo,
+  agendaEfetiva, validarAgendaSemanal, validarPausa, pausadoEm, novaRecorrencia, datasDaRecorrencia, FREQUENCIAS,
   STATUS, STATUS_ATIVOS, REPASSE, RegraDeNegocioViolada, PARAMETROS_PADRAO,
 } from '../dominio/index.js';
 import { chaveDia, deChave } from './datas.js';
@@ -75,7 +76,7 @@ function montarCasos(dep) {
     if (horaInicio < parametros.janela.inicio || horaFim > parametros.janela.fim) return [];
     const saida = [];
     for (const d of await dep.diaristas.listar({ regiao: c.regiao })) {
-      const janela = d.disponibilidade[data];
+      const janela = agendaDe(d)[data];
       if (d.id === a.diaristaId || !janela || horaInicio < janela.inicio || horaFim > janela.fim) continue;
       if ((await diasOcupados(d.id)).has(data)) continue;
       const sim = await casos.simularReserva({ diaristaId: d.id, clienteId: c.id, duracao: a.duracao });
@@ -85,6 +86,47 @@ function montarCasos(dep) {
     }
     return saida.sort((x, y) => (y.nota ?? 0) - (x.nota ?? 0));
   }
+
+  /** Grava a agenda e avisa quem pediu aviso se dias novos abriram (RF10). */
+  async function salvarAgenda(antes, depois) {
+    await dep.diaristas.salvar(depois);
+    if (!dep.interesses) return;
+    const eraAberto = agendaDe(antes);
+    const abriu = Object.keys(agendaDe(depois)).some((k) => !eraAberto[k] && k > chaveDia(dep.relogio.agora()));
+    if (!abriu) return;
+    for (const i of await dep.interesses.listarPorDiarista(depois.id)) {
+      await dep.notificador.enviar({ para: i.clienteId, canal: 'whatsapp', texto: `${depois.nome} abriu horários na agenda. Reserve pelo app.` });
+      await dep.interesses.remover(i.clienteId, depois.id);
+    }
+  }
+
+  /** RF08: cria os pedidos da série até o horizonte; data que não dá certo vira "pulo" com o motivo. */
+  async function manterRecorrencia(r) {
+    if (!r.ativa || !dep.recorrencias) return [];
+    const agora = dep.relogio.agora();
+    const hoje = chaveDia(agora);
+    const existentes = new Set((await dep.atendimentos.listarPorCliente(r.clienteId)).filter((a) => a.recorrenciaId === r.id).map((a) => chaveDia(a.inicio)));
+    const pulados = new Set(r.pulos.map((x) => x.data));
+    const novos = [];
+    const pulos = [...r.pulos];
+    for (const data of datasDaRecorrencia(r, agora)) {
+      if (data <= hoje || existentes.has(data) || pulados.has(data)) continue;
+      try {
+        const local = { instrucoes: r.instrucoes };
+        novos.push(await casos.solicitarReserva({ clienteId: r.clienteId, diaristaId: r.diaristaId, data, horaInicio: r.horaInicio, duracao: r.duracao,
+          modalidade: 'avulso', metodo: r.metodo, observacoes: r.observacoes, imovel: r.imovel ?? undefined, tarefas: r.tarefas, materiais: r.materiais,
+          instrucoes: local.instrucoes, recorrenciaId: r.id }));
+      } catch (falha) {
+        pulos.push({ data, motivo: falha.message });
+        await dep.notificador.enviar({ para: r.clienteId, canal: 'whatsapp', texto: `O atendimento recorrente de ${data.split('-').reverse().join('/')} não pôde ser marcado: ${falha.message}` });
+      }
+    }
+    if (pulos.length !== r.pulos.length) await dep.recorrencias.salvar({ ...r, pulos });
+    return novos;
+  }
+
+  /** RF09: dias abertos de verdade (semana padrão, dias avulsos, folgas e pausa). */
+  const agendaDe = (d) => agendaEfetiva(d, dep.relogio.agora());
 
   async function doCliente(atendimentoId, clienteId) {
     const a = await dep.atendimentos.obter(atendimentoId);
@@ -108,7 +150,7 @@ function montarCasos(dep) {
   async function horariosLivres(d, limite) {
     const ocupados = await diasOcupados(d.id);
     const hoje = deChave(chaveDia(dep.relogio.agora()));
-    return Object.entries(d.disponibilidade)
+    return Object.entries(agendaDe(d))
       .filter(([k]) => deChave(k) > hoje && !ocupados.has(k))
       .sort(([a], [b]) => a.localeCompare(b)).slice(0, limite)
       .map(([data, j]) => ({ data, ...j }));
@@ -157,8 +199,9 @@ function montarCasos(dep) {
       const saida = [];
       for (const d of lista) {
         let duracao = duracoes[0];
+        if (pausadoEm(d, chaveDia(dep.relogio.agora()))) continue; // perfil pausado não aparece na busca
         if (f.data) {
-          const janela = d.disponibilidade[f.data];
+          const janela = agendaDe(d)[f.data];
           if (!janela || (await diasOcupados(d.id)).has(f.data)) continue;
           duracao = duracoes.find((du) => janela.fim - janela.inicio >= HORAS[du] + (du === 'diaria' ? 1 : 0));
           if (!duracao) continue;
@@ -209,7 +252,7 @@ function montarCasos(dep) {
       if (!d || !c) throw new RegraDeNegocioViolada('NAO_ENCONTRADA', 'Cadastro não encontrado.');
       const horaFim = p.horaInicio + HORAS[p.duracao] + (p.duracao === 'diaria' ? 1 : 0); // 1h de intervalo na diária
       verificarJanela(p.horaInicio, horaFim, parametros);
-      const janela = d.disponibilidade[p.data];
+      const janela = agendaDe(d)[p.data];
       if (!janela || p.horaInicio < janela.inicio || horaFim > janela.fim) {
         throw new RegraDeNegocioViolada('INDISPONIVEL', 'A profissional não tem esse horário livre.');
       }
@@ -236,7 +279,7 @@ function montarCasos(dep) {
         pacoteId: sim.pacoteAtivo?.id ?? null, autorizacao: sim.pacoteAtivo?.autorizacao ?? undefined,
         politicaCancelamento: sim.politicaCancelamento, taxaCancelamento: 0,
         imovel, tarefas: escopo.tarefas, materiais: escopo.materiais, repasse: null,
-        cupomCodigo: sim.cupomCodigo ?? null, criadoEm: dep.relogio.agora(),
+        cupomCodigo: sim.cupomCodigo ?? null, criadoEm: dep.relogio.agora(), recorrenciaId: p.recorrenciaId ?? null,
       });
       await dep.atendimentos.salvar(atendimento);
       await dep.locais.salvar(atendimento.id, local);
@@ -345,7 +388,7 @@ function montarCasos(dep) {
       const d = await dep.diaristas.obter(a.diaristaId);
       const horaFim = horaInicio + HORAS[a.duracao] + (a.duracao === 'diaria' ? 1 : 0);
       verificarJanela(horaInicio, horaFim, parametros);
-      const janela = d.disponibilidade[data];
+      const janela = agendaDe(d)[data];
       if (!janela || horaInicio < janela.inicio || horaFim > janela.fim) {
         throw new RegraDeNegocioViolada('INDISPONIVEL', 'A profissional não tem esse horário livre.');
       }
@@ -526,6 +569,9 @@ function montarCasos(dep) {
 
     async painelDiarista(diaristaId) {
       const d = await dep.diaristas.obter(diaristaId);
+      const series = dep.recorrencias ? (await dep.recorrencias.listarAtivas()).filter((r) => r.diaristaId === diaristaId) : [];
+      for (const r of series) await manterRecorrencia(r);
+      const frequenciaDa = new Map(series.map((r) => [r.id, FREQUENCIAS[r.frequencia]]));
       const ats = await comRepassesEmDia(dep, await dep.atendimentos.listarPorDiarista(diaristaId));
       const agora = dep.relogio.agora();
       const clientes = new Map();
@@ -541,7 +587,9 @@ function montarCasos(dep) {
       const noMes = liberados.filter((a) => doMes(a.repasse.decididoEm));
       return {
         diarista: d,
-        pendentes: ats.filter((a) => a.status === STATUS.SOLICITADO).sort((x, y) => x.inicio - y.inicio).map(comNome),
+        pendentes: ats.filter((a) => a.status === STATUS.SOLICITADO).sort((x, y) => x.inicio - y.inicio)
+          .map((a) => ({ ...comNome(a), serie: a.recorrenciaId ? frequenciaDa.get(a.recorrenciaId) ?? 'Recorrente' : null })),
+        agenda: agendaDe(d),
         agendados: ats.filter((a) => a.status === STATUS.ACEITO).sort((x, y) => x.inicio - y.inicio).map(comLocal),
         emAndamento: ats.filter((a) => a.status === STATUS.EM_ANDAMENTO).sort((x, y) => x.inicio - y.inicio).map(comLocal),
         recebidoNoMes: noMes.reduce((s, a) => s + a.valores.recebeDiarista, 0),
@@ -595,15 +643,85 @@ function montarCasos(dep) {
       const d = await dep.diaristas.obter(diaristaId);
       const disp = { ...d.disponibilidade };
       if (janela) { verificarJanela(janela.inicio, janela.fim, parametros); disp[data] = janela; } else delete disp[data];
-      await dep.diaristas.salvar({ ...d, disponibilidade: disp });
-      // RF10: dia novo na agenda avisa quem pediu (e o pedido de aviso se encerra)
-      if (janela && !d.disponibilidade[data] && dep.interesses) {
-        for (const i of await dep.interesses.listarPorDiarista(diaristaId)) {
-          await dep.notificador.enviar({ para: i.clienteId, canal: 'whatsapp', texto: `${d.nome} abriu horários na agenda. Reserve pelo app.` });
-          await dep.interesses.remover(i.clienteId, diaristaId);
-        }
+      const folgas = janela ? (d.folgas ?? []).filter((k) => k !== data) : d.folgas ?? [];
+      await salvarAgenda(d, { ...d, disponibilidade: disp, folgas });
+      return agendaDe({ ...d, disponibilidade: disp, folgas });
+    },
+
+    /** RF09: horário de cada dia da semana (dia sem horário fica fechado). */
+    async definirAgendaSemanal(diaristaId, semana) {
+      const d = await dep.diaristas.obter(diaristaId);
+      const agendaSemanal = validarAgendaSemanal(semana, parametros);
+      await salvarAgenda(d, { ...d, agendaSemanal });
+      return agendaSemanal;
+    },
+
+    /** RF09: folga num dia (fecha mesmo que a semana padrão abra) ou desfaz a folga. */
+    async marcarFolga(diaristaId, data, folga = true) {
+      const d = await dep.diaristas.obter(diaristaId);
+      if (folga && (await diasOcupados(diaristaId)).has(data)) {
+        throw new RegraDeNegocioViolada('OCUPADO', 'Há pedido ou atendimento marcado nesse dia. Responda ou cancele antes de marcar folga.');
       }
-      return disp;
+      const folgas = new Set(d.folgas ?? []);
+      if (folga) folgas.add(data); else folgas.delete(data);
+      await salvarAgenda(d, { ...d, folgas: [...folgas].sort() });
+      return { data, folga };
+    },
+
+    /** RF09: pausa o perfil (some da busca e não recebe pedidos) até a data, ou retoma com null. */
+    async pausarPerfil(diaristaId, ate) {
+      const d = await dep.diaristas.obter(diaristaId);
+      const pausadoAte = validarPausa(ate, dep.relogio.agora());
+      await salvarAgenda(d, { ...d, pausadoAte });
+      const marcados = (await dep.atendimentos.listarPorDiarista(diaristaId))
+        .filter((a) => [STATUS.SOLICITADO, STATUS.ACEITO].includes(a.status) && pausadoAte && chaveDia(a.inicio) <= pausadoAte).length;
+      return { pausadoAte, marcados };
+    },
+
+    /** RF08: série com a mesma profissional; o primeiro pedido valida horário, limite semanal e escopo. */
+    async criarRecorrencia(p) {
+      if (!FREQUENCIAS[p.frequencia]) throw new RegraDeNegocioViolada('FREQUENCIA', 'Escolha toda semana ou a cada 15 dias.');
+      if (!dep.recorrencias) throw new RegraDeNegocioViolada('INDISPONIVEL', 'Recorrência indisponível.');
+      const r = novaRecorrencia({ ...p, id: dep.ids.novo(), inicio: p.data, agora: dep.relogio.agora() });
+      const primeiro = await casos.solicitarReserva({ ...p, modalidade: p.modalidade ?? 'avulso', recorrenciaId: r.id });
+      const c = await dep.clientes.obter(p.clienteId);
+      const comEscopo = { ...r, imovel: primeiro.imovel ?? c?.imovel ?? null, tarefas: primeiro.tarefas, materiais: primeiro.materiais };
+      await dep.recorrencias.salvar(comEscopo);
+      const gerados = await manterRecorrencia(comEscopo);
+      return { recorrencia: await dep.recorrencias.obter(r.id), primeiro, gerados };
+    },
+
+    async minhasRecorrencias({ clienteId }) {
+      if (!dep.recorrencias) return [];
+      const saida = [];
+      for (const r of (await dep.recorrencias.listarPorCliente(clienteId)).filter((x) => x.ativa)) {
+        await manterRecorrencia(r);
+        const atual = await dep.recorrencias.obter(r.id);
+        const proximos = (await dep.atendimentos.listarPorCliente(clienteId))
+          .filter((a) => a.recorrenciaId === r.id && [STATUS.SOLICITADO, STATUS.ACEITO].includes(a.status)).sort((x, y) => x.inicio - y.inicio)
+          .map((a) => ({ id: a.id, inicio: a.inicio, status: a.status }));
+        saida.push({ ...atual, diaristaNome: (await dep.diaristas.obter(r.diaristaId))?.nome ?? '?', proximos });
+      }
+      return saida;
+    },
+
+    /** Encerra a série: pedidos ainda não aceitos são cancelados sem custo; os aceitos continuam. */
+    async encerrarRecorrencia({ recorrenciaId, clienteId }) {
+      const r = await dep.recorrencias.obter(recorrenciaId);
+      if (!r || r.clienteId !== clienteId) throw new RegraDeNegocioViolada('NAO_ENCONTRADA', 'Recorrência não encontrada.');
+      await dep.recorrencias.salvar({ ...r, ativa: false, encerradaEm: dep.relogio.agora() });
+      const pendentes = (await dep.atendimentos.listarPorCliente(clienteId)).filter((a) => a.recorrenciaId === r.id && a.status === STATUS.SOLICITADO);
+      for (const a of pendentes) await casos.cancelarPeloCliente({ atendimentoId: a.id, clienteId });
+      await dep.notificador.enviar({ para: r.diaristaId, canal: 'whatsapp', texto: 'Um cliente encerrou um agendamento recorrente com você. Os atendimentos já aceitos continuam marcados.' });
+      return { cancelados: pendentes.length };
+    },
+
+    /** A profissional responde de uma vez todos os pedidos pendentes de uma série. */
+    async responderSerie({ recorrenciaId, diaristaId, aceitar }) {
+      const pendentes = (await dep.atendimentos.listarPorDiarista(diaristaId)).filter((a) => a.recorrenciaId === recorrenciaId && a.status === STATUS.SOLICITADO);
+      if (!pendentes.length) throw new RegraDeNegocioViolada('NAO_ENCONTRADO', 'Não há pedidos pendentes desta série.');
+      for (const a of pendentes) await casos.responderPedido({ atendimentoId: a.id, diaristaId, aceitar });
+      return { respondidos: pendentes.length };
     },
   };
   return casos;
