@@ -1,13 +1,13 @@
 // Adaptadores das portas sobre Postgres (schema diacerto), para rodar no servidor.
 // `db` = { consultar(sql, params) -> linhas, executar(sql, params) }.
 import {
-  diaristaDeLinha, linhaDeDiarista, atendimentoDeLinha, linhaDeAtendimento, pacoteDeLinha, linhaDePacote, parametroDeLinha, cupomDeLinha, linhaDeCupom, recorrenciaDeLinha, linhaDeRecorrencia, medidaDeLinha, linhaDeMedida,
+  diaristaDeLinha, linhaDeDiarista, atendimentoDeLinha, linhaDeAtendimento, pacoteDeLinha, linhaDePacote, parametroDeLinha, cupomDeLinha, linhaDeCupom, recorrenciaDeLinha, linhaDeRecorrencia, medidaDeLinha, linhaDeMedida, solicitacaoDeLinha, linhaDeSolicitacao,
   candidaturaDeLinha, linhaDeCandidatura, ocorrenciaDeLinha, linhaDeOcorrencia, chaveDia,
 } from '../mapeamento-sql.js';
 
 const linhaDeCliente = (c) => ({ id: c.id, nome: c.nome, endereco: c.endereco, regiao: c.regiao, celular: c.celular ?? null, imovel: c.imovel ?? null });
 
-const TABELAS = new Set(['diaristas', 'atendimentos', 'pacotes', 'candidaturas', 'ocorrencias', 'disponibilidade', 'eventos', 'clientes', 'perfis', 'cupons', 'recorrencias', 'medidas']);
+const TABELAS = new Set(['diaristas', 'atendimentos', 'pacotes', 'candidaturas', 'ocorrencias', 'disponibilidade', 'eventos', 'clientes', 'perfis', 'cupons', 'recorrencias', 'medidas', 'solicitacoes_titular']);
 const coluna = (c) => { if (!/^[a-z_]+$/.test(c)) throw new Error(`coluna inválida: ${c}`); return c; };
 
 function gravar(db, tabela, linha, chave = 'id') {
@@ -134,6 +134,14 @@ export function criarRepositoriosPostgres(db, relogio) {
         return (await db.consultar('select * from diacerto.medidas where pessoa_tipo = $1 and pessoa_id = $2', [tipo, id])).map(medidaDeLinha);
       },
       async salvar(m) { await gravar(db, 'medidas', linhaDeMedida(m)); },
+    },
+    solicitacoes: {
+      async obter(id) { const [l] = await db.consultar('select * from diacerto.solicitacoes_titular where id = $1', [id]); return l ? solicitacaoDeLinha(l) : null; },
+      async listar() { return (await db.consultar('select * from diacerto.solicitacoes_titular')).map(solicitacaoDeLinha); },
+      async daPessoa(tipo, id) {
+        return (await db.consultar('select * from diacerto.solicitacoes_titular where pessoa_tipo = $1 and pessoa_id = $2', [tipo, id])).map(solicitacaoDeLinha);
+      },
+      async salvar(s) { await gravar(db, 'solicitacoes_titular', linhaDeSolicitacao(s)); },
     },
     bloqueios: {
       async existe(d, c) {

@@ -86,3 +86,4 @@ button.link-forte{background:none;border:none;padding:4px 2px;font-family:inheri
 .direita{text-align:right}
 .borda-forte{border:2px solid var(--primaria)}
 .cartao.escuro textarea{background:#fff}
+@media print{.faixa,.abas,.topo a,.topo button,[data-imprimir],.fixo{display:none!important}body{background:#fff}.cartao{box-shadow:none;border:1px solid #ccc}}

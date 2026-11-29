@@ -21,13 +21,14 @@ import { telaAceite } from './telas/aceite.js';
 import { telaTermos, documentoLegal } from './telas/termos.js';
 import { telaPacotes } from './telas/pacotes.js';
 import { telaComprarPacote } from './telas/comprar-pacote.js';
+import { telaMeusDados, telaRecibo, telaInforme } from './telas/meus-dados.js';
 import { TEXTOS_LEGAIS } from './textos-legais.js';
 import { html } from './html.js';
 
 const ROTAS = {
   '': telaInicio, busca: telaBusca, profissional: telaPerfil, reserva: telaReserva,
   minhas: telaMinhas, diarista: telaDiarista, ajuda: telaAjuda, remarcar: telaRemarcar, trabalhe: telaTrabalhe,
-  pacotes: telaPacotes, pacote: telaComprarPacote, termos: telaTermos, 'boas-vindas': telaBoasVindas,
+  pacotes: telaPacotes, pacote: telaComprarPacote, 'meus-dados': telaMeusDados, recibo: telaRecibo, informe: telaInforme, termos: telaTermos, 'boas-vindas': telaBoasVindas,
   operacao: (ctx, rota) => ({ cadastro: telaCadastro, atendimento: telaAtendimentoOperacao }[rota.params[0]] ?? telaOperacao)(ctx, rota),
 };
 
