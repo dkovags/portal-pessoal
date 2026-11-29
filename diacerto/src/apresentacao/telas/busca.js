@@ -63,7 +63,7 @@ export async function telaBusca(ctx, rota) {
               </div>
               <div class="direita"><strong class="preco">${moeda(p.totalAvulso)}</strong><span class="mudo mini">${p.horas} horas</span></div>
             </div>
-            <div class="chips">${p.verificada ? html`<span class="etiqueta">Identidade e antecedentes verificados</span>` : ''}</div>
+            <div class="chips">${p.preferencial ? html`<span class="etiqueta neutra">Atende principalmente aqui</span>` : ''}${p.verificada ? html`<span class="etiqueta">Identidade e antecedentes verificados</span>` : ''}</div>
             <span class="mudo pequeno">${p.tarefas.join(', ')}</span>
           </a>`)}
       </section>`,

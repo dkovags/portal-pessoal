@@ -112,7 +112,7 @@ export const EXATOS = {
   'Assédio ou risco no local': 'Harassment or risk on site', Outro: 'Other', 'Enviar pedido de ajuda': 'Send help request', 'Outros contatos': 'Other contacts',
   'Pedido de ajuda registrado': 'Help request recorded', 'Recebemos o seu relato.': 'We got your report.',
   'Recebemos o seu relato. A operação vai ouvir as duas partes e responder pelo WhatsApp.': 'We got your report. Our team will hear both sides and reply on WhatsApp.',
-  'Resposta em até 72 horas, normalmente bem antes.': 'Answer within 72 hours, usually much sooner.', 'A operação foi avisada agora.': 'Our team has just been alerted.',
+  'Uma pessoa da operação fica responsável pelo caso e fala com você o quanto antes.': 'Someone from our team takes charge of your case and contacts you as soon as possible.', 'A operação foi avisada agora.': 'Our team has just been alerted.', 'Atende principalmente aqui': 'Mainly works in this area',
   'Pedido de remarcação enviado': 'Reschedule request sent',
   // mensagens
   'Nenhuma mensagem ainda.': 'No messages yet.', Mensagem: 'Message',
@@ -125,6 +125,8 @@ export const PADROES = [
   [/^(Nova no DiaCerto|[\d,]+) · (\d+) atendimentos? · (\d+) anos$/, (_, nota, n, a) => `${nota === 'Nova no DiaCerto' ? 'New on DiaCerto' : decimal(nota)} · ${n} ${plural(n, 'visit', 'visits')} · ${a} years`],
   [/^([\d,]+) em (\d+) atendimentos? · (\d+) anos de experiência$/, (_, nota, n, a) => `${decimal(nota)} in ${n} ${plural(n, 'visit', 'visits')} · ${a} years of experience`],
   [/^Nova no DiaCerto · (\d+) anos de experiência$/, (_, a) => `New on DiaCerto · ${a} years of experience`],
+  [/^Atende principalmente (.+)\. Também: (.+)$/, (_, a, b) => `Mainly serves ${a}. Also: ${b}`],
+  [/^Atende principalmente (.+)$/, (_, r) => `Mainly serves ${r}`],
   [/^Atende (.+)$/, (_, r) => `Serves ${r}`],
   [/^(\d+) de (\d+) atendimentos disponíveis$/, (_, a, b) => `${a} of ${b} visits available`],
   [/^Já pago\. Válido até (.+)\.$/, (_, d) => `Already paid. Valid until ${d}.`],

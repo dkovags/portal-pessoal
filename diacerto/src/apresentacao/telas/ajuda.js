@@ -19,7 +19,7 @@ export async function telaAjuda(ctx, rota) {
       ${cabecalho('Pedido de ajuda registrado', voltar)}
       <section class="cartao pilha-curta">
         <strong>${e.enviada.gravidade === 'grave' ? 'A operação foi avisada agora.' : 'Recebemos o seu relato.'}</strong>
-        <span class="mudo pequeno">Vamos ouvir as duas partes antes de decidir. ${e.enviada.gravidade === 'grave' ? 'Resposta em até 72 horas, normalmente bem antes.' : 'Você recebe a resposta pelo WhatsApp.'}</span>
+        <span class="mudo pequeno">Vamos ouvir as duas partes antes de decidir. ${e.enviada.gravidade === 'grave' ? 'Uma pessoa da operação fica responsável pelo caso e fala com você o quanto antes.' : 'Você recebe a resposta pelo WhatsApp.'}</span>
       </section>
       <a class="btn" href="${voltar}">Voltar</a>` };
   }

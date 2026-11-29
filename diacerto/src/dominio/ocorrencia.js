@@ -16,7 +16,7 @@ export const TIPOS_OCORRENCIA = Object.freeze({
 export const GRAVIDADES = Object.freeze({ leve: 'Leve', moderada: 'Moderada', grave: 'Grave' });
 export const ABERTO_POR = Object.freeze({ cliente: 'Cliente', diarista: 'Profissional', operacao: 'Operação' });
 
-export const POLITICA_REEMBOLSO = Object.freeze({ limiteDano: reais(500), prazoGraveHoras: 72 });
+export const POLITICA_REEMBOLSO = Object.freeze({ limiteDano: reais(500) });
 
 /**
  * @param {{id:string, atendimentoId:string, tipo:string, gravidade:string, abertoPor:string, descricao:string, abertaEm:Date,
@@ -32,7 +32,57 @@ export function novaOcorrencia(d) {
   const gravidade = ['seguranca', 'acidente'].includes(d.tipo) ? 'grave' : d.gravidade;
   return { id: d.id, atendimentoId: d.atendimentoId, tipo: d.tipo, gravidade, abertoPor: d.abertoPor,
     descricao: descricao.slice(0, 1000), status: 'aberta', abertaEm: d.abertaEm, resolvidaEm: null, resolucao: '', reembolso: 0,
-    contestacao: Boolean(d.contestacao) };
+    contestacao: Boolean(d.contestacao), acolhidaEm: null, responsavel: '', acompanhamentos: [], proximaAcao: '', proximaAcaoAte: null };
+}
+
+const texto = (v, min, max, codigo, mensagem) => {
+  const t = String(v ?? '').trim();
+  if (t.length < min) throw new RegraDeNegocioViolada(codigo, mensagem);
+  return t.slice(0, max);
+};
+function proximoPasso(r, agora) {
+  const proximaAcao = texto(r.proximaAcao, 5, 300, 'PROXIMA_ACAO', 'Informe a próxima ação.');
+  const prazo = r.prazo ? new Date(r.prazo) : null;
+  if (!prazo || Number.isNaN(prazo.getTime()) || prazo.getTime() <= agora.getTime()) {
+    throw new RegraDeNegocioViolada('PRAZO', 'Informe um prazo futuro para a próxima ação.');
+  }
+  return { proximaAcao, proximaAcaoAte: prazo };
+}
+
+/**
+ * Acolhimento (resposta inicial): responsável designado, medidas iniciais de proteção e próxima ação com prazo.
+ * Não encerra a ocorrência; a resolução pode depender de terceiros (seguradora, polícia).
+ * @param {{responsavel:string, medidas:string, proximaAcao:string, prazo:Date|string, agora:Date, por?:string}} r
+ */
+export function acolherOcorrencia(o, r) {
+  if (o.status !== 'aberta') throw new RegraDeNegocioViolada('JA_RESOLVIDA', 'Esta ocorrência já foi resolvida.');
+  if (o.acolhidaEm) throw new RegraDeNegocioViolada('JA_ACOLHIDA', 'Esta ocorrência já foi acolhida. Registre um acompanhamento.');
+  const responsavel = texto(r.responsavel, 3, 120, 'RESPONSAVEL', 'Informe quem é o responsável pelo caso.');
+  const medidas = texto(r.medidas, 10, 1000, 'MEDIDAS', 'Descreva o contato feito e as medidas iniciais (ao menos 10 caracteres).');
+  const passo = proximoPasso(r, r.agora);
+  return { ...o, acolhidaEm: r.agora, responsavel, ...passo,
+    acompanhamentos: [...(o.acompanhamentos ?? []), { em: r.agora, texto: medidas, proximaAcao: passo.proximaAcao, prazo: passo.proximaAcaoAte, por: r.por ?? null }] };
+}
+
+/** Acompanhamento: o que foi feito e a próxima ação com prazo. @param {{texto:string, proximaAcao:string, prazo:Date|string, agora:Date}} r */
+export function acompanharOcorrencia(o, r) {
+  if (o.status !== 'aberta') throw new RegraDeNegocioViolada('JA_RESOLVIDA', 'Esta ocorrência já foi resolvida.');
+  if (!o.acolhidaEm) throw new RegraDeNegocioViolada('NAO_ACOLHIDA', 'Acolha a ocorrência antes de registrar acompanhamentos.');
+  const feito = texto(r.texto, 10, 1000, 'ACOMPANHAMENTO', 'Descreva o que foi feito (ao menos 10 caracteres).');
+  const passo = proximoPasso(r, r.agora);
+  return { ...o, ...passo, acompanhamentos: [...(o.acompanhamentos ?? []), { em: r.agora, texto: feito, proximaAcao: passo.proximaAcao, prazo: passo.proximaAcaoAte, por: r.por ?? null }] };
+}
+
+/**
+ * Situação do acompanhamento de uma ocorrência grave aberta: mede atraso de resposta e de próxima ação,
+ * nunca a duração do caso.
+ */
+export function pendenciaDoAcompanhamento(o, agora, horasParaAcolher) {
+  if (o.gravidade !== 'grave' || o.status !== 'aberta') return null;
+  const limite = new Date(o.abertaEm).getTime() + horasParaAcolher * 36e5;
+  if (!o.acolhidaEm) return agora.getTime() > limite ? 'sem_acolhimento' : null;
+  if (o.proximaAcaoAte && new Date(o.proximaAcaoAte).getTime() < agora.getTime()) return 'acao_vencida';
+  return null;
 }
 
 /**

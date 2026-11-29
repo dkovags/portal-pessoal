@@ -1,5 +1,6 @@
 import { percentualDe } from './dinheiro.js';
 import { PARAMETROS_PADRAO } from './parametros.js';
+import { pendenciaDoAcompanhamento } from './ocorrencia.js';
 
 // Indicadores de interrupção do piloto (documento "Análise crítica e modelo do piloto").
 // Cada indicador traz valor, faixa (verde, amarelo, vermelho ou sem_dados) e a regra usada.
@@ -13,6 +14,26 @@ export function margemDeContribuicao(a, custos = PARAMETROS_PADRAO.custosVariave
   const pagamento = percentualDe(v.totalCliente, taxa) + custos.tarifaSplit;
   const imposto = percentualDe(Math.max(v.receitaPlataforma, 0), custos.aliquotaImposto);
   return v.receitaPlataforma - pagamento - imposto - custos.seguro - custos.reserva - custos.suporte;
+}
+
+// Três situações, com as fronteiras explícitas: o valor igual ao limite de "seguir" segue; o igual ao
+// limite de "suspender" fica em "ajustar". Na faixa do meio, registrar ação, responsável e prazo.
+export const SITUACOES = Object.freeze({
+  verde: 'Seguir', amarelo: 'Ajustar e reavaliar', vermelho: 'Suspender expansão ou interromper', sem_dados: 'Sem dados ainda',
+});
+
+const mostrar = (v, formato) => (formato === 'percentual' ? `${String(Math.round(v * 1000) / 10).replace('.', ',')}%`
+  : formato === 'reais' ? `R$ ${(v / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : String(v));
+
+/** Texto das três faixas de um indicador, com as fronteiras. */
+export function descreverFaixas(verde, vermelho, maiorMelhor, formato) {
+  const a = mostrar(verde, formato); const b = mostrar(vermelho, formato);
+  if (verde === vermelho) {
+    return maiorMelhor ? `Seguir: ${a} ou mais. Suspender: abaixo de ${a}.` : `Seguir: até ${a}. Suspender: acima de ${a}.`;
+  }
+  return maiorMelhor
+    ? `Seguir: ${a} ou mais. Ajustar e reavaliar: de ${b} até menos de ${a}. Suspender: abaixo de ${b}.`
+    : `Seguir: até ${a}. Ajustar e reavaliar: acima de ${a} até ${b}. Suspender: acima de ${b}.`;
 }
 
 function faixa(valor, verde, vermelho, maiorMelhor) {
@@ -39,17 +60,19 @@ export function calcularIndicadores({ atendimentos, ocorrencias, agora }, parame
     if (!porCliente.has(a.clienteId)) porCliente.set(a.clienteId, []);
     porCliente.get(a.clienteId).push(a);
   }
-  let elegiveis = 0; let voltaram = 0;
+  let elegiveis = 0; let voltaram = 0; let mesma = 0; let aguardando = 0;
   for (const lista of porCliente.values()) {
     const ordem = lista.filter((a) => a.status === 'concluido').sort((x, y) => x.inicio - y.inicio);
-    if (!ordem.length || hoje - ordem[0].inicio.getTime() < 30 * DIA) continue;
+    if (!ordem.length) continue;
+    if (hoje - ordem[0].inicio.getTime() < 30 * DIA) { aguardando++; continue; } // ainda sem 30 dias de observação
     elegiveis++;
     const primeiro = ordem[0].inicio.getTime();
-    if (lista.some((a) => a !== ordem[0] && !['recusado', 'cancelado'].includes(a.status)
-      && a.inicio.getTime() > primeiro && a.inicio.getTime() - primeiro <= 30 * DIA)) voltaram++;
+    const novas = lista.filter((a) => a !== ordem[0] && !['recusado', 'cancelado'].includes(a.status)
+      && a.inicio.getTime() > primeiro && a.inicio.getTime() - primeiro <= 30 * DIA);
+    if (novas.length) { voltaram++; if (novas.some((a) => a.diaristaId === ordem[0].diaristaId)) mesma++; }
   }
 
-  // vazamento: pares com 2+ concluídos, sem nada nos últimos 30 dias nem agendado, e sem reclamação
+  // duplas sem nova reserva: 2+ concluídos, nada nos últimos 30 dias nem agendado, e sem reclamação (sinal a investigar)
   const pares = new Map();
   for (const a of atendimentos) {
     const k = `${a.clienteId}|${a.diaristaId}`;
@@ -60,18 +83,26 @@ export function calcularIndicadores({ atendimentos, ocorrencias, agora }, parame
     const a = atendimentos.find((x) => x.id === o.atendimentoId);
     return a ? `${a.clienteId}|${a.diaristaId}` : null;
   }));
-  let paresFieis = 0; let sumiram = 0;
+  let paresFieis = 0; let sumiram = 0; const semNovaReserva = [];
   for (const [k, lista] of pares) {
     if (lista.filter((a) => a.status === 'concluido').length < 2) continue;
     paresFieis++;
     const ativoRecente = lista.some((a) => !['recusado', 'cancelado'].includes(a.status) && a.inicio.getTime() >= hoje - 30 * DIA);
-    if (!ativoRecente && !comReclamacao.has(k)) sumiram++;
+    if (!ativoRecente && !comReclamacao.has(k)) {
+      sumiram++;
+      const [clienteId, diaristaId] = k.split('|');
+      const ultimo = Math.max(...lista.filter((a) => a.status === 'concluido').map((a) => a.inicio.getTime()));
+      semNovaReserva.push({ clienteId, diaristaId, ultimoAtendimento: new Date(ultimo) });
+    }
   }
 
   const margens = concluidos.map((a) => margemDeContribuicao(a, parametros.custosVariaveis));
   const margemMedia = margens.length ? Math.round(margens.reduce((s, m) => s + m, 0) / margens.length) : null;
-  const gravesAtrasadas = ocorrencias.filter((o) => o.gravidade === 'grave' && o.status === 'aberta'
-    && agora.getTime() - new Date(o.abertaEm).getTime() > 72 * 36e5).length;
+  // ocorrências graves: mede atraso de resposta e de próxima ação, não a duração do caso
+  const horasParaAcolher = (parametros.ocorrencias ?? PARAMETROS_PADRAO.ocorrencias).acolhimentoGraveHoras;
+  const pendencias = ocorrencias.map((o) => pendenciaDoAcompanhamento(o, agora, horasParaAcolher)).filter(Boolean);
+  const semAcolhimento = pendencias.filter((p) => p === 'sem_acolhimento').length;
+  const acaoVencida = pendencias.filter((p) => p === 'acao_vencida').length;
 
   // RF21: perda acumulada x teto, custo por cliente conquistado e frequência por dupla
   const acompanhamento = acompanharPiloto({ atendimentos, ocorrencias, agora, margens: concluidos.map((a, i) => [a, margens[i]]) }, parametros);
@@ -81,25 +112,27 @@ export function calcularIndicadores({ atendimentos, ocorrencias, agora }, parame
 
   const t = parametros.metasPiloto;
   const indicador = (id, rotulo, valor, formato, verde, vermelho, maiorMelhor, regra) =>
-    ({ id, rotulo, valor, formato, faixa: faixa(valor, verde, vermelho, maiorMelhor), regra });
+    ({ id, rotulo, valor, formato, faixa: faixa(valor, verde, vermelho, maiorMelhor), regra, faixas: descreverFaixas(verde, vermelho, maiorMelhor, formato) });
 
   return {
     indicadores: [
-      indicador('recompra', 'Recompra em 30 dias', razao(voltaram, elegiveis), 'percentual', t.recompraVerde, t.recompraVermelho, true,
-        `Clientes com 30+ dias desde o 1º atendimento (${elegiveis}) que reservaram de novo em até 30 dias.`),
-      indicador('vazamento', 'Pares que sumiram', razao(sumiram, paresFieis), 'percentual', t.vazamentoVerde, t.vazamentoVermelho, false,
-        `Duplas com 2+ atendimentos (${paresFieis}) sem reserva há 30 dias e sem reclamação.`),
+      { ...indicador('recompra', 'Recompra em 30 dias', razao(voltaram, elegiveis), 'percentual', t.recompraVerde, t.recompraVermelho, true,
+        `${elegiveis} ${elegiveis === 1 ? 'cliente elegível' : 'clientes elegíveis'} (1º atendimento concluído há 30 dias ou mais); ${voltaram} ${voltaram === 1 ? 'voltou' : 'voltaram'} a reservar em até 30 dias: ${mesma} com a mesma profissional e ${voltaram - mesma} com outra. ${aguardando} ainda sem 30 dias de observação, fora da conta.`),
+        detalhe: { elegiveis, voltaram, mesmaProfissional: mesma, outraProfissional: voltaram - mesma, aguardando } },
+      indicador('semNovaReserva', 'Duplas sem nova reserva', razao(sumiram, paresFieis), 'percentual', t.vazamentoVerde, t.vazamentoVermelho, false,
+        `${sumiram} de ${paresFieis} duplas com 2 ou mais atendimentos concluídos estão sem reserva há 30 dias, sem reclamação. É sinal a investigar (preço, agenda, mudança de necessidade, insatisfação), não prova de contratação por fora.`),
       indicador('cancelamento', 'Cancelamentos', razao(cancelados.length, pedidos.length), 'percentual', t.cancelamentoVerde, t.cancelamentoVermelho, false,
         `${cancelados.length} de ${pedidos.length} pedidos não recusados.`),
       indicador('falta', 'Faltas da profissional', razao(faltas.length, realizados.length), 'percentual', t.faltaVerde, t.faltaVermelho, false,
         `${faltas.length} ocorrências de falta em ${realizados.length} atendimentos aceitos.`),
       indicador('margem', 'Margem de contribuição média', margemMedia, 'reais', t.margemVerde, 0, true,
         `Média de ${concluidos.length} atendimentos concluídos, já descontados pagamento, imposto, seguro, reserva e suporte.`),
-      indicador('graves', 'Ocorrências graves abertas há mais de 72h', ocorrencias.length || atendimentos.length ? gravesAtrasadas : null, 'numero', 0, 0, false,
-        'Qualquer uma é sinal vermelho.'),
+      indicador('graves', 'Ocorrências graves sem resposta ou com ação vencida', ocorrencias.length || atendimentos.length ? semAcolhimento + acaoVencida : null, 'numero', 0, 0, false,
+        `${semAcolhimento} sem acolhimento em até ${horasParaAcolher}h e ${acaoVencida} com a próxima ação vencida. Mede a resposta e o acompanhamento, não a duração do caso. Trate na hora, sem esperar a reunião.`),
       acompanhamento.perda, acompanhamento.cac, acompanhamento.duplasNoLimite,
     ],
     pares: acompanhamento.pares,
+    semNovaReserva,
     resultado: acompanhamento.resultado,
     mes: {
       atendimentos: doMes.length,
@@ -128,7 +161,7 @@ export function acompanharPiloto({ atendimentos, ocorrencias, agora, margens }, 
   const p = parametros.piloto ?? PARAMETROS_PADRAO.piloto;
   const t = { ...PARAMETROS_PADRAO.metasPiloto, ...parametros.metasPiloto };
   const indicador = (id, rotulo, valor, formato, verde, vermelho, maiorMelhor, regra) =>
-    ({ id, rotulo, valor, formato, faixa: faixa(valor, verde, vermelho, maiorMelhor), regra });
+    ({ id, rotulo, valor, formato, faixa: faixa(valor, verde, vermelho, maiorMelhor), regra, faixas: descreverFaixas(verde, vermelho, maiorMelhor, formato) });
   const brl = (c) => `R$ ${(c / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
   const datas = atendimentos.filter((a) => a.status !== 'recusado').map((a) => a.inicio.getTime());

@@ -27,7 +27,8 @@ export function filtrarBusca(lista, filtros) {
   const nota = (p) => p.nota ?? 0;
   const ordens = {
     // verificadas primeiro; depois nota (com peso para quem tem histórico) e experiência na plataforma
-    relevancia: (a, b) => Number(b.verificada) - Number(a.verificada) || nota(b) - nota(a) || b.atendimentos - a.atendimentos,
+    // quem tem a região buscada como preferencial vem antes de quem só atende
+    relevancia: (a, b) => Number(Boolean(b.preferencial)) - Number(Boolean(a.preferencial)) || Number(b.verificada) - Number(a.verificada) || nota(b) - nota(a) || b.atendimentos - a.atendimentos,
     preco: (a, b) => a.totalAvulso - b.totalAvulso || nota(b) - nota(a),
     nota: (a, b) => nota(b) - nota(a) || b.atendimentos - a.atendimentos,
   };

@@ -163,6 +163,13 @@ export async function telaDiarista(ctx, rota) {
           ${erro(e.erro)}${e.okPrecos ? html`<p class="ok" role="status">${e.okPrecos}</p>` : ''}
           <button class="btn">Salvar preços</button>
         </form>
+        <form class="cartao pilha-curta" data-preferenciais>
+          <h2 class="subtitulo">Regiões preferenciais</h2>
+          <div class="chips">${painel.diarista.regioes.map((r) => html`<label class="marcavel"><input type="checkbox" name="preferenciais" value="${r}" ${(painel.diarista.regioesPreferenciais ?? []).includes(r) ? html`checked` : ''}><span>${r}</span></label>`)}</div>
+          <span class="mudo mini">Escolha até ${painel.preferenciaisMaximo} onde você prefere trabalhar. Quem busca nessas regiões vê você primeiro; nas outras que você atende, continua aparecendo. Para mudar as regiões que você atende, fale com a operação.</span>
+          ${e.okPreferenciais ? html`<p class="ok" role="status">${e.okPreferenciais}</p>` : ''}
+          <button class="btn contorno">Salvar regiões preferenciais</button>
+        </form>
         ${bloqueios.length ? html`<section class="cartao pilha-curta"><h2 class="subtitulo">Clientes bloqueados</h2>
           ${bloqueios.map((b) => html`<div class="entre pequeno"><span>${b.nome}</span><button type="button" class="link-forte" data-desbloquear="${b.clienteId}">Desbloquear</button></div>`)}
           <span class="mudo mini">Quem você bloqueia não vê você na busca e não consegue pedir. Ninguém fica sabendo do bloqueio.</span></section>` : ''}
@@ -245,6 +252,14 @@ export async function telaDiarista(ctx, rota) {
         const r = await ctx.casos.responderSerie({ recorrenciaId: b.dataset.serie, diaristaId: id, aceitar: true });
         e.ok = `${r.respondidos} pedidos aceitos.`;
       })));
+      raiz.querySelector('[data-preferenciais]')?.addEventListener('submit', (ev) => {
+        ev.preventDefault();
+        const escolhidas = new FormData(ev.currentTarget).getAll('preferenciais');
+        agir(async () => {
+          await ctx.casos.definirRegioesPreferenciais(id, escolhidas);
+          e.okPreferenciais = 'Regiões preferenciais salvas.';
+        });
+      });
       raiz.querySelector('[data-precos]')?.addEventListener('submit', (ev) => {
         ev.preventDefault();
         const f = new FormData(ev.currentTarget);

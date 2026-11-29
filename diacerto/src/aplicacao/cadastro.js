@@ -1,12 +1,12 @@
 import {
-  novaCandidatura, pendenciasDaCandidatura, normalizarTransportePorRegiao, iniciaisDe, nomePublico, normalizarEmail, novoPerfil,
+  novaCandidatura, pendenciasDaCandidatura, normalizarTransportePorRegiao, normalizarPreferenciais, iniciaisDe, nomePublico, normalizarEmail, novoPerfil,
   STATUS_CANDIDATURA, ITENS_VERIFICACAO, RESULTADOS, RegraDeNegocioViolada, PARAMETROS_PADRAO,
 } from '../dominio/index.js';
 import { chaveDia } from './datas.js';
 
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 const ORDEM = { contato: 0, em_cadastro: 1, aprovada: 2, reprovada: 3 };
-const EDITAVEIS = ['email', 'nome', 'celular', 'regioes', 'tarefas', 'naoFaz', 'anosExperiencia', 'precos', 'agenda'];
+const EDITAVEIS = ['email', 'nome', 'celular', 'regioes', 'regioesPreferenciais', 'tarefas', 'naoFaz', 'anosExperiencia', 'precos', 'agenda'];
 
 /**
  * Casos de uso do cadastro assistido de diaristas.
@@ -59,6 +59,12 @@ export function criarCasosDeCadastro(dep) {
       const nova = { ...c, status: STATUS_CANDIDATURA.EM_CADASTRO };
       for (const campo of EDITAVEIS) if (campo in alteracoes) nova[campo] = alteracoes[campo];
       if ('celular' in alteracoes || 'nome' in alteracoes) novaCandidatura(nova); // revalida nome e celular
+      if ('regioesPreferenciais' in alteracoes || 'regioes' in alteracoes) {
+        const maximo = (parametros.regioes ?? PARAMETROS_PADRAO.regioes).preferenciaisMaximo;
+        // região desmarcada sai das preferenciais; o limite vale para o que ela escolheu
+        const escolhidas = 'regioesPreferenciais' in alteracoes ? alteracoes.regioesPreferenciais : (nova.regioesPreferenciais ?? []).filter((r) => nova.regioes.includes(r));
+        nova.regioesPreferenciais = normalizarPreferenciais(escolhidas, nova.regioes, maximo);
+      }
       if ('precos' in alteracoes || 'regioes' in alteracoes) {
         // transporte por região: só regiões que ela atende; valor igual ao padrão não precisa ficar guardado
         nova.precos = { ...nova.precos, transportePorRegiao: normalizarTransportePorRegiao(nova.precos.transportePorRegiao, nova.regioes, nova.precos.transporte) };
@@ -103,7 +109,7 @@ export function criarCasosDeCadastro(dep) {
       }
       const diarista = {
         id: dep.ids.novo(), nome: nomePublico(c.nome), iniciais: iniciaisDe(c.nome),
-        anosExperiencia: Number(c.anosExperiencia) || 0, regioes: [...c.regioes], tarefas: [...c.tarefas],
+        anosExperiencia: Number(c.anosExperiencia) || 0, regioes: [...c.regioes], regioesPreferenciais: [...(c.regioesPreferenciais ?? [])], tarefas: [...c.tarefas],
         naoFaz: c.naoFaz, precos: { ...c.precos, transportePorRegiao: { ...(c.precos.transportePorRegiao ?? {}) } }, disponibilidade,
         verificacao: { data: `${MESES[agora.getMonth()]}/${agora.getFullYear()}`,
           resultado: 'Documento com foto, certidões de antecedentes da Polícia Civil do DF e da Polícia Federal e duas referências confirmadas por telefone.' },

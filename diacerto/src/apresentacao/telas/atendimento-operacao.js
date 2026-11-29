@@ -9,6 +9,39 @@ const opcoes = (mapa, atual) => Object.entries(mapa).map(([k, r]) => html`<optio
 const REPASSE_TXT = { aguardando: 'Aguardando o cliente', liberado: 'Liberado', contestado: 'Em contestação', retido: 'Retido' };
 const ORIGEM_TXT = { cliente: 'Confirmado pelo cliente em', prazo: 'Liberado pelo prazo em', operacao: 'Decidido pela operação em' };
 
+const quandoCurto = (d) => new Date(d).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+const camposProximaAcao = () => html`
+  <div class="grade2">
+    <label>Próxima ação<input name="proximaAcao" maxlength="300" required></label>
+    <label>Prazo<input name="prazo" type="datetime-local" required></label>
+  </div>`;
+
+/** Acolhimento e acompanhamento: resposta inicial e próximas ações, separadas da resolução. */
+function blocoAcompanhamento(o) {
+  const historico = (o.acompanhamentos ?? []).map((x) => html`<li class="pequeno">${quandoCurto(x.em)}: ${x.texto}<span class="mudo mini bloco">Próxima ação: ${x.proximaAcao} (até ${quandoCurto(x.prazo)})${x.por ? ` · ${x.por}` : ''}</span></li>`);
+  if (o.status !== 'aberta') return historico.length ? html`<details class="pequeno"><summary>Acompanhamento (${historico.length})</summary><ul class="pilha-curta">${historico}</ul></details>` : '';
+  if (!o.acolhidaEm) {
+    return html`<form class="cartao suave pilha-curta" data-acolher="${o.id}">
+      <strong class="pequeno">Acolher${o.gravidade === 'grave' ? ' agora' : ''}</strong>
+      <label>Responsável pelo caso<input name="responsavel" maxlength="120" required></label>
+      <label>Contato feito e medidas iniciais<textarea name="medidas" maxlength="1000" required></textarea></label>
+      ${camposProximaAcao()}
+      <button class="btn pequeno-btn">Registrar acolhimento</button>
+    </form>`;
+  }
+  const vencida = o.proximaAcaoAte && new Date(o.proximaAcaoAte).getTime() < Date.now();
+  return html`<div class="pilha-curta">
+    <span class="pequeno"><strong>Responsável:</strong> ${o.responsavel} · acolhida em ${quandoCurto(o.acolhidaEm)}</span>
+    <span class="pequeno ${vencida ? html`alerta-texto` : ''}"><strong>Próxima ação:</strong> ${o.proximaAcao} (até ${quandoCurto(o.proximaAcaoAte)})${vencida ? ' · vencida' : ''}</span>
+    <details class="pequeno"><summary>Acompanhamento (${historico.length})</summary><ul class="pilha-curta">${historico}</ul></details>
+    <form class="cartao suave pilha-curta" data-acompanhar="${o.id}">
+      <label>O que foi feito<textarea name="texto" maxlength="1000" required></textarea></label>
+      ${camposProximaAcao()}
+      <button class="btn contorno pequeno-btn">Registrar acompanhamento</button>
+    </form>
+  </div>`;
+}
+
 export async function telaAtendimentoOperacao(ctx, rota) {
   const id = rota.params[1];
   const a = await ctx.casos.obterAtendimentoOperacao(id);
@@ -61,6 +94,7 @@ export async function telaAtendimentoOperacao(ctx, rota) {
           <div class="entre"><strong class="pequeno">${TIPOS_OCORRENCIA[o.tipo]} · ${GRAVIDADES[o.gravidade]}</strong><span class="etiqueta ${o.status === 'resolvida' ? html`neutra` : ''}">${o.status === 'aberta' ? 'Aberta' : 'Resolvida'}</span></div>
           <span class="mudo pequeno">${o.descricao}</span>
           <span class="mudo mini">Relatado por ${ABERTO_POR[o.abertoPor].toLowerCase()} em ${new Date(o.abertaEm).toLocaleString('pt-BR')}</span>
+          ${blocoAcompanhamento(o)}
           ${o.status === 'resolvida'
             ? html`<span class="pequeno"><strong>Resolução:</strong> ${o.resolucao}${o.reembolso ? html` Reembolso de ${moeda(o.reembolso)}.` : ''}</span>`
             : html`<div class="pilha-curta">
@@ -84,7 +118,7 @@ export async function telaAtendimentoOperacao(ctx, rota) {
         </div>
         <label>Relatado por<select name="abertoPor">${opcoes(ABERTO_POR, e.abertoPor)}</select></label>
         <label>O que aconteceu<textarea name="descricao" maxlength="1000">${e.descricao}</textarea></label>
-        <span class="mudo mini">Assédio, risco no local e acidentes entram sempre como graves e avisam a operação. Prazo de resposta: 72 horas.</span>
+        <span class="mudo mini">Assédio, risco no local e acidentes entram sempre como graves e avisam a operação. Acolhimento imediato: responsável, medidas iniciais de proteção e próxima ação com prazo. A resolução pode depender de terceiros.</span>
         ${erro(e.erro)}
         <button class="btn">Registrar</button>
       </form>`,
@@ -100,6 +134,18 @@ export async function telaAtendimentoOperacao(ctx, rota) {
         await ctx.casos.resolverOcorrencia({ ocorrenciaId: oid, resolucao: e.resolucao[oid] ?? '', reembolso: valor, repasse: e.repasse[oid] ?? null });
         delete e.resolucao[oid]; delete e.reembolso[oid];
       })));
+      raiz.querySelectorAll('[data-acolher]').forEach((form) => form.addEventListener('submit', (ev) => {
+        ev.preventDefault();
+        const f = new FormData(form);
+        agir(() => ctx.casos.acolherOcorrencia({ ocorrenciaId: form.dataset.acolher, responsavel: f.get('responsavel'), medidas: f.get('medidas'),
+          proximaAcao: f.get('proximaAcao'), prazo: f.get('prazo') ? new Date(String(f.get('prazo'))) : null }));
+      }));
+      raiz.querySelectorAll('[data-acompanhar]').forEach((form) => form.addEventListener('submit', (ev) => {
+        ev.preventDefault();
+        const f = new FormData(form);
+        agir(() => ctx.casos.acompanharOcorrencia({ ocorrenciaId: form.dataset.acompanhar, texto: f.get('texto'),
+          proximaAcao: f.get('proximaAcao'), prazo: f.get('prazo') ? new Date(String(f.get('prazo'))) : null }));
+      }));
       raiz.querySelector('[data-nova]').addEventListener('submit', (ev) => {
         ev.preventDefault();
         const f = new FormData(ev.currentTarget);

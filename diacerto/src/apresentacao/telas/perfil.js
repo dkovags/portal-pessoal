@@ -2,6 +2,14 @@ import { html } from '../html.js';
 import { cabecalho, avatar, CORES } from '../componentes.js';
 import { moeda, nota, percentual } from '../formatos.js';
 
+/** "Atende principalmente X. Também: Y" quando ela marcou preferenciais. */
+export function textoDasRegioes(p) {
+  const pref = p.regioesPreferenciais ?? [];
+  const outras = p.regioes.filter((r) => !pref.includes(r));
+  if (!pref.length) return `Atende ${p.regioes.join(', ')}`;
+  return outras.length ? `Atende principalmente ${pref.join(', ')}. Também: ${outras.join(', ')}` : `Atende principalmente ${pref.join(', ')}`;
+}
+
 export async function telaPerfil(ctx, rota) {
   const id = rota.params[0];
   const duracao = rota.query.duracao ?? 'diaria';
@@ -19,7 +27,7 @@ export async function telaPerfil(ctx, rota) {
         <div class="pilha-curta">
           <h1 class="titulo">${p.nome}</h1>
           <span class="mudo pequeno">${nota(p.nota)}${p.nota ? html` em ${p.atendimentos} atendimentos` : ''} · ${p.anosExperiencia} anos de experiência</span>
-          <span class="mudo pequeno">Atende ${p.regioes.join(', ')}</span>
+          <span class="mudo pequeno">${textoDasRegioes(p)}</span>
         </div>
       </section>
       <section class="cartao pilha-curta">
