@@ -13,6 +13,7 @@ export async function telaAtendimentoOperacao(ctx, rota) {
   const id = rota.params[1];
   const a = await ctx.casos.obterAtendimentoOperacao(id);
   const aval = await ctx.casos.avaliacoesDoAtendimento(id);
+  const conversa = await ctx.casos.mensagensParaOperacao({ atendimentoId: id });
   const e = ctx.estado('op-at-' + id, { tipo: 'dano', gravidade: 'moderada', abertoPor: 'cliente', descricao: '', erro: '', resolucao: {}, reembolso: {}, repasse: {} });
   const v = a.valores;
   return {
@@ -45,6 +46,12 @@ export async function telaAtendimentoOperacao(ctx, rota) {
         <span>Cliente avaliou a profissional: ${aval.doCliente ? html`<strong>${'★'.repeat(aval.doCliente.nota)}</strong>${aval.doCliente.comentario ? ` "${aval.doCliente.comentario}"` : ''}` : 'ainda não'}</span>
         <span>Profissional avaliou o cliente: ${aval.daDiarista ? html`<strong>${'★'.repeat(aval.daDiarista.nota)}</strong>${aval.daDiarista.comentario ? ` "${aval.daDiarista.comentario}"` : ''}` : 'ainda não'}</span>
       </section>` : ''}
+
+      <details class="cartao pilha-curta"><summary class="pequeno"><strong>Mensagens entre as partes (${conversa.length})</strong></summary>
+        ${conversa.length === 0 ? html`<span class="mudo mini">Nenhuma mensagem.</span>` : ''}
+        ${conversa.map((m) => html`<div class="pilha-curta pequeno"><span><strong>${m.autor === 'cliente' ? 'Cliente' : 'Profissional'}</strong> · <span class="mudo mini">${new Date(m.enviadaEm).toLocaleString('pt-BR')}${m.lidaEm ? ' · lida' : ''}${m.contatoOculto ? ' · contato ocultado' : ''}</span></span><span>${m.texto}</span></div>`)}
+        <span class="mudo mini">Leitura para apurar reclamações. Não fica marcada como lida para as partes.</span>
+      </details>
 
       <h2 class="subtitulo">Ocorrências</h2>
       ${a.ocorrencias.length === 0 ? html`<p class="mudo pequeno">Nenhuma ocorrência neste atendimento.</p>` : ''}

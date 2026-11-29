@@ -1,4 +1,5 @@
 import { html } from '../html.js';
+import { falar, textoDoPedido } from '../fala.js';
 import { ajuda, erro, formAvaliacao, ligarAvaliacoes } from '../componentes.js';
 import { moeda, dataCurta, dataLonga, horario, percentual, lerReais, quando, descreverImovel } from '../formatos.js';
 import { chaveDia } from '../../aplicacao/datas.js';
@@ -15,6 +16,8 @@ export async function telaDiarista(ctx, rota) {
   const [medidas, restricao, bloqueios] = await Promise.all([ctx.casos.minhasMedidas({ pessoa }), ctx.casos.minhaRestricao({ pessoa }), ctx.casos.meusBloqueios(id)]);
   const e = ctx.estado('diarista', { codigos: {}, erro: '', okPrecos: '', okAvaliacao: '', okPreferencias: '', cancelar: null, ok: '' });
   const pendentesAval = aba === 'pedidos' ? await ctx.casos.pendentesDeAvaliacao({ diaristaId: id }) : [];
+  const naoLidas = aba === 'pedidos' ? await ctx.casos.mensagensNaoLidas({ pessoa }) : {};
+  const mensagens = (a) => html`<a class="link-forte pequeno" href="#/conversa/${a.id}">Mensagens com o cliente${naoLidas[a.id] ? ` (${naoLidas[a.id]} nova${naoLidas[a.id] > 1 ? 's' : ''})` : ''}</a>`;
   const primeiro = painel.diarista.nome.split(' ')[0];
   const abaixoDoPiso = painel.diarista.precos.diaria < painel.piso.diaria || painel.diarista.precos.meiaDiaria < painel.piso.meiaDiaria;
   // RF01: o local vem do servidor só depois do aceite e até o fim do dia do atendimento
@@ -48,6 +51,7 @@ export async function telaDiarista(ctx, rota) {
             ${a.observacoes ? html`<span class="mudo">Recado: "${a.observacoes}"</span>` : ''}
             <span class="mudo mini">O endereço e as instruções de acesso aparecem depois que você aceitar.</span>
           </div>
+          <div class="entre"><button type="button" class="btn pequeno-btn contorno" data-ouvir="${a.id}" aria-label="Ouvir o pedido em voz alta">🔊 Ouvir pedido</button>${mensagens(a)}</div>
           <div class="grade2">
             <button type="button" class="btn contorno-neutro" data-responder="${a.id}" data-aceitar="nao">Não posso</button>
             <button type="button" class="btn" data-responder="${a.id}" data-aceitar="sim">Aceitar</button>
@@ -62,6 +66,7 @@ export async function telaDiarista(ctx, rota) {
           <strong>${dataLonga(a.inicio)} · ${horario(a.horaInicio, a.horaFim)}</strong>
           <span class="mudo pequeno">${a.clienteNome} · ${(a.tarefas ?? []).join(', ') || 'tarefas combinadas'}</span>
           ${local(a)}
+          ${mensagens(a)}
           <button type="button" class="btn" data-concluir="${a.id}">Terminei o atendimento</button>
           <span class="mudo mini">O cliente tem ${painel.horasParaContestar} horas para confirmar ou contar se algo deu errado. Sem contestação, o seu pagamento é liberado.</span>
         </div>`)}
@@ -72,6 +77,7 @@ export async function telaDiarista(ctx, rota) {
           <span class="mudo pequeno">${a.clienteNome} · você recebe ${moeda(a.valores.recebeDiarista)}</span>
           ${a.tarefas?.length ? html`<span class="mudo mini">${a.tarefas.join(', ')}${a.materiais === 'profissional' ? ' · você leva os produtos' : ''}</span>` : ''}
           ${local(a)}
+          ${mensagens(a)}
           <div class="linha"><label class="cresce">Código da cliente<input inputmode="numeric" maxlength="4" data-codigo="${a.id}" value="${e.codigos[a.id] ?? ''}"></label>
             <button type="button" class="btn pequeno-btn" data-chegada="${a.id}">Confirmar chegada</button></div>
           <span class="mudo mini">O código só libera o pagamento. Não mede horário. Não conseguiu? <a href="#/ajuda?de=diarista&amp;atendimento=${a.id}">Avise o suporte</a>.</span>
@@ -182,6 +188,10 @@ export async function telaDiarista(ctx, rota) {
       ligarAvaliacoes(raiz, (p) => agir(async () => { await ctx.casos.avaliarCliente({ ...p, diaristaId: id }); e.okAvaliacao = 'Avaliação enviada.'; }));
       raiz.querySelectorAll('[data-responder]').forEach((b) => b.addEventListener('click', () => agir(() =>
         ctx.casos.responderPedido({ atendimentoId: b.dataset.responder, diaristaId: id, aceitar: b.dataset.aceitar === 'sim' }))));
+      raiz.querySelectorAll('[data-ouvir]').forEach((b) => b.addEventListener('click', () => {
+        const a = painel.pendentes.find((x) => x.id === b.dataset.ouvir);
+        if (!falar(textoDoPedido(a))) { e.erro = 'Este aparelho não tem leitura em voz alta.'; ctx.redesenhar(); }
+      }));
       raiz.querySelectorAll('[data-codigo]').forEach((i) => i.addEventListener('input', () => { e.codigos[i.dataset.codigo] = i.value; }));
       raiz.querySelectorAll('[data-chegada]').forEach((b) => b.addEventListener('click', () => agir(() =>
         ctx.casos.confirmarChegada({ atendimentoId: b.dataset.chegada, codigo: e.codigos[b.dataset.chegada] ?? '' }))));

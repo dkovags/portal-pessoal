@@ -38,6 +38,12 @@ export function criarCasosDeTitular(dep) {
       const d = await dep.diaristas.obter(p.id);
       await dep.diaristas.salvar({ ...d, nome: 'Profissional removida', iniciais: '--', verificacao: null, disponibilidade: {}, agendaSemanal: {}, folgas: [], pausadoAte: '2999-12-31' });
     }
+    if (dep.mensagens) {
+      const ats = await atendimentosDe(p);
+      for (const m of await dep.mensagens.doAtendimentos(ats.map((a) => a.id))) {
+        if (m.autor.tipo === p.tipo && m.autor.id === p.id) await dep.mensagens.salvar({ ...m, texto: REMOVIDO });
+      }
+    }
     const perfil = await perfilDe(p);
     if (perfil) await dep.perfis.remover(perfil.email);
   }
@@ -50,7 +56,10 @@ export function criarCasosDeTitular(dep) {
       const base = { geradoEm: dep.relogio.agora(), titular: { tipo: pessoa.tipo, id: pessoa.id, email: perfil?.email ?? null },
         aceites: perfil ? await dep.aceites.listar(perfil.email) : [],
         medidas: dep.medidas ? await dep.medidas.daPessoa(pessoa.tipo, pessoa.id) : [],
-        solicitacoes: await dep.solicitacoes.daPessoa(pessoa.tipo, pessoa.id) };
+        solicitacoes: await dep.solicitacoes.daPessoa(pessoa.tipo, pessoa.id),
+        // RF18: só as mensagens que a pessoa escreveu (as da outra parte são dados de terceiro)
+        mensagensQueEnviei: dep.mensagens ? (await dep.mensagens.doAtendimentos(ats.map((a) => a.id)))
+          .filter((m) => m.autor.tipo === pessoa.tipo && m.autor.id === pessoa.id).map(({ id, atendimentoId, texto, enviadaEm }) => ({ id, atendimentoId, texto, enviadaEm })) : [] };
       if (pessoa.tipo === 'cliente') {
         const ids = new Set(ats.map((a) => a.id));
         const atendimentos = [];

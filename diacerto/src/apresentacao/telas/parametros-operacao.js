@@ -20,6 +20,10 @@ export const CAMPOS_PARAMETROS = [
     ['pacote.quantidade', 'Atendimentos por pacote', 'numero', 'Atendimentos por pacote'],
     ['pacote.descontoMaximo', 'Desconto máximo (%)', 'percentual', 'Desconto máximo do pacote'],
     ['pacote.validadeMeses', 'Validade (meses)', 'meses', 'Validade do pacote']] },
+  { grupo: 'Orçamento do piloto (só a operação vê; usado nos indicadores)', campos: [
+    ['piloto.tetoPerda', 'Teto de perda (R$)', 'reais', 'Teto de perda do piloto'],
+    ['piloto.custoFixoMensal', 'Custo fixo por mês (R$)', 'reais', 'Custo fixo mensal'],
+    ['piloto.divulgacaoMensal', 'Divulgação por mês (R$)', 'reais', 'Divulgação mensal']] },
 ];
 const TODOS = CAMPOS_PARAMETROS.flatMap((g) => g.campos);
 const ROTULOS = Object.fromEntries(TODOS.map(([c, , tipo, rotulo]) => [c, { rotulo, tipo }]));
@@ -39,7 +43,8 @@ const quando = (d) => new Date(d).toLocaleString('pt-BR', { dateStyle: 'short', 
 
 /** Aba "Parâmetros" da operação: valores em vigor, nova versão com motivo e histórico. */
 export async function abaParametros(ctx) {
-  const [vigentes, historico] = await Promise.all([ctx.casos.parametrosVigentes(), ctx.casos.historicoParametros()]);
+  const [publicos, historico, internos] = await Promise.all([ctx.casos.parametrosVigentes(), ctx.casos.historicoParametros(), ctx.casos.parametrosInternos()]);
+  const vigentes = { ...publicos, valores: internos.valores };
   const e = ctx.estado('parametros', { rascunho: null, motivo: '', previa: null, erro: '', ok: '', abaixo: [] });
   const base = e.rascunho ?? vigentes.valores;
   const atual = historico[0];

@@ -113,7 +113,22 @@ async function abaIndicadores(ctx) {
           <span class="mudo mini">${i.regra}</span>
         </div>`)}
     </section>
-    <p class="mudo mini">Faixas e custos variáveis são as hipóteses do documento do piloto, em src/dominio/parametros.js; comissão, taxas e piso seguem a aba Parâmetros. Com poucos atendimentos, os números ainda dizem pouco.</p>` };
+    <h2 class="subtitulo">Resultado acumulado do piloto</h2>
+    <section class="cartao pilha-curta pequeno">
+      <div class="entre"><span>Margem dos atendimentos concluídos</span><span>${moeda(r.resultado.margem)}</span></div>
+      <div class="entre"><span>Reembolsos</span><span>− ${moeda(r.resultado.reembolsos)}</span></div>
+      <div class="entre"><span>Custo fixo e divulgação (${r.resultado.meses} ${r.resultado.meses === 1 ? 'mês' : 'meses'})</span><span>− ${moeda(r.resultado.fixos)}</span></div>
+      <div class="entre total"><span>Resultado</span><span>${moeda(r.resultado.resultado)}</span></div>
+      <span class="mudo mini">Teto de perda: ${moeda(r.resultado.teto)}. Teto, custo fixo e divulgação ficam na aba Parâmetros.</span>
+    </section>
+    <h2 class="subtitulo">Frequência por dupla</h2>
+    <section class="cartao pilha-curta">
+      ${r.pares.length === 0 ? html`<span class="mudo pequeno">Nenhuma dupla com atendimento ainda.</span>` : html`
+      <table class="tabela pequeno"><thead><tr><th scope="col">Cliente e profissional</th><th scope="col">Concluídos</th><th scope="col">5 semanas</th><th scope="col">No limite</th></tr></thead>
+        <tbody>${r.pares.map((d) => html`<tr class="${d.semanasNoLimite >= 3 ? html`alerta` : ''}"><td>${d.cliente} · ${d.diarista}</td><td>${d.concluidos}</td><td>${d.ultimas4Semanas} (${String(d.mediaSemanal).replace('.', ',')}/sem)</td><td>${d.semanasNoLimite} sem.</td></tr>`)}</tbody></table>`}
+      <span class="mudo mini">Atendimentos marcados ou feitos nas últimas 5 semanas (as 4 fechadas e a atual). "No limite": semanas com o máximo permitido para a mesma dupla.${r.totalDePares > r.pares.length ? ` Mostrando ${r.pares.length} de ${r.totalDePares}.` : ''}</span>
+    </section>
+    <p class="mudo mini">Faixas e custos variáveis são as hipóteses do documento do piloto, em src/dominio/parametros.js; comissão, taxas, piso e o orçamento do piloto seguem a aba Parâmetros. Com poucos atendimentos, os números ainda dizem pouco.</p>` };
 }
 
 export async function telaOperacao(ctx, rota) {

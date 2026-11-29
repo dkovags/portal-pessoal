@@ -14,17 +14,24 @@ export function criarCasosDeParametros(dep) {
     /** Regras comerciais em vigor, para as telas mostrarem os valores certos (é público: sem quem alterou nem o motivo). */
     async parametrosVigentes() {
       const v = await dep.configuracao.vigente();
-      return { valores: parteEditavel(parametros), janela: { ...parametros.janela }, limiteSemanal: parametros.limiteSemanalMesmoCliente,
+      const { piloto, ...valores } = parteEditavel(parametros); // o orçamento do piloto é interno
+      return { valores, janela: { ...parametros.janela }, limiteSemanal: parametros.limiteSemanalMesmoCliente,
         vigenteDesde: v?.vigenteDesde ?? null };
+    },
+
+    /** Parte editável completa, com o orçamento do piloto (só a operação). */
+    async parametrosInternos() {
+      return { valores: parteEditavel(parametros) };
     },
 
     async historicoParametros() {
       const lista = await dep.configuracao.historico();
-      return lista.map((v, i) => ({ ...v, mudancas: diferencas(lista[i + 1]?.valores ?? null, v.valores) }));
+      return lista.map((v, i) => ({ ...v, mudancas: diferencas(lista[i + 1] ? aplicarParametros(PARAMETROS_PADRAO, lista[i + 1].valores) : null, v.valores) }));
     },
 
     async alterarParametros({ valores, motivo, alteradoPor }) {
-      const novos = validarParametros(valores);
+      // versões antigas da tela não mandam o orçamento do piloto: fica o que está em vigor
+      const novos = validarParametros({ ...parteEditavel(parametros), ...valores });
       const m = String(motivo ?? '').trim();
       if (m.length < 10) throw new RegraDeNegocioViolada('MOTIVO', 'Explique o motivo da mudança (ao menos 10 caracteres). Ele fica no histórico.');
       if (diferencas(parteEditavel(parametros), novos).length === 0) throw new RegraDeNegocioViolada('SEM_MUDANCA', 'Nenhum valor foi alterado.');

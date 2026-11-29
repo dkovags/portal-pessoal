@@ -1,13 +1,13 @@
 // Adaptadores das portas sobre Postgres (schema diacerto), para rodar no servidor.
 // `db` = { consultar(sql, params) -> linhas, executar(sql, params) }.
 import {
-  diaristaDeLinha, linhaDeDiarista, atendimentoDeLinha, linhaDeAtendimento, pacoteDeLinha, linhaDePacote, parametroDeLinha, cupomDeLinha, linhaDeCupom, recorrenciaDeLinha, linhaDeRecorrencia, medidaDeLinha, linhaDeMedida, solicitacaoDeLinha, linhaDeSolicitacao,
+  diaristaDeLinha, linhaDeDiarista, atendimentoDeLinha, linhaDeAtendimento, pacoteDeLinha, linhaDePacote, parametroDeLinha, cupomDeLinha, linhaDeCupom, recorrenciaDeLinha, linhaDeRecorrencia, medidaDeLinha, linhaDeMedida, solicitacaoDeLinha, linhaDeSolicitacao, mensagemDeLinha, linhaDeMensagem,
   candidaturaDeLinha, linhaDeCandidatura, ocorrenciaDeLinha, linhaDeOcorrencia, chaveDia,
 } from '../mapeamento-sql.js';
 
 const linhaDeCliente = (c) => ({ id: c.id, nome: c.nome, endereco: c.endereco, regiao: c.regiao, celular: c.celular ?? null, imovel: c.imovel ?? null });
 
-const TABELAS = new Set(['diaristas', 'atendimentos', 'pacotes', 'candidaturas', 'ocorrencias', 'disponibilidade', 'eventos', 'clientes', 'perfis', 'cupons', 'recorrencias', 'medidas', 'solicitacoes_titular']);
+const TABELAS = new Set(['diaristas', 'atendimentos', 'pacotes', 'candidaturas', 'ocorrencias', 'disponibilidade', 'eventos', 'clientes', 'perfis', 'cupons', 'recorrencias', 'medidas', 'solicitacoes_titular', 'mensagens']);
 const coluna = (c) => { if (!/^[a-z_]+$/.test(c)) throw new Error(`coluna inválida: ${c}`); return c; };
 
 function gravar(db, tabela, linha, chave = 'id') {
@@ -134,6 +134,14 @@ export function criarRepositoriosPostgres(db, relogio) {
         return (await db.consultar('select * from diacerto.medidas where pessoa_tipo = $1 and pessoa_id = $2', [tipo, id])).map(medidaDeLinha);
       },
       async salvar(m) { await gravar(db, 'medidas', linhaDeMedida(m)); },
+    },
+    mensagens: {
+      async doAtendimento(id) { return (await db.consultar('select * from diacerto.mensagens where atendimento_id = $1', [id])).map(mensagemDeLinha); },
+      async doAtendimentos(ids) {
+        if (!ids.length) return [];
+        return (await db.consultar('select * from diacerto.mensagens where atendimento_id = any(string_to_array($1, $2))', [ids.join(','), ','])).map(mensagemDeLinha);
+      },
+      async salvar(m) { await gravar(db, 'mensagens', linhaDeMensagem(m)); },
     },
     solicitacoes: {
       async obter(id) { const [l] = await db.consultar('select * from diacerto.solicitacoes_titular where id = $1', [id]); return l ? solicitacaoDeLinha(l) : null; },

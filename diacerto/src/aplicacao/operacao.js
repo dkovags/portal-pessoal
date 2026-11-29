@@ -112,11 +112,21 @@ export function criarCasosDeOperacao(dep) {
     },
 
     async indicadoresDoPiloto() {
-      return calcularIndicadores({
+      const r = calcularIndicadores({
         atendimentos: await comRepassesEmDia(dep, await dep.atendimentos.listarTodos()),
         ocorrencias: await dep.ocorrencias.listar(),
         agora: dep.relogio.agora(),
       }, parametros);
+      // RF21: nomes nas duplas, para a operação acompanhar a continuidade
+      const nomes = new Map();
+      const nome = async (tipo, id) => {
+        const k = `${tipo}:${id}`;
+        if (!nomes.has(k)) nomes.set(k, (tipo === 'c' ? await dep.clientes.obter(id) : await dep.diaristas.obter(id))?.nome ?? id);
+        return nomes.get(k);
+      };
+      const pares = [];
+      for (const d of r.pares.slice(0, 15)) pares.push({ ...d, cliente: await nome('c', d.clienteId), diarista: await nome('d', d.diaristaId) });
+      return { ...r, pares, totalDePares: r.pares.length };
     },
   };
 }
