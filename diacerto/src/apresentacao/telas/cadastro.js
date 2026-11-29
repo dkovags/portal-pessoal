@@ -38,7 +38,7 @@ export async function telaCadastro(ctx, rota) {
   }
 
   // simulação com as regras comerciais em vigor (comissão, taxa, piso)
-  const parametros = passo === 3 ? aplicarParametros(PARAMETROS_PADRAO, (await ctx.casos.parametrosVigentes()).valores) : PARAMETROS_PADRAO;
+  const parametros = passo === 1 || passo === 3 ? aplicarParametros(PARAMETROS_PADRAO, (await ctx.casos.parametrosVigentes()).valores) : PARAMETROS_PADRAO;
   const sim = c.precos.diaria ? {
     avulso: calcularAtendimento({ servico: c.precos.diaria, transporte: c.precos.transporte, modalidade: 'avulso' }, parametros),
     pacote: calcularAtendimento({ servico: c.precos.diaria, transporte: c.precos.transporte, modalidade: 'pacote', descontoPacote: c.precos.descontoPacote }, parametros),
@@ -52,6 +52,9 @@ export async function telaCadastro(ctx, rota) {
       <label>Anos de experiência<input name="anosExperiencia" inputmode="numeric" value="${c.anosExperiencia}"></label>
       <fieldset class="pilha-curta"><legend class="rotulo">Regiões onde atende</legend>
         <div class="chips">${REGIOES_PILOTO.map((r) => marcavel('regioes', r, r, c.regioes.includes(r)))}</div></fieldset>
+      ${c.regioes.length ? html`<fieldset class="pilha-curta"><legend class="rotulo">Preferenciais (até ${parametros.regioes?.preferenciaisMaximo ?? 3}, entre as que atende)</legend>
+        <div class="chips">${c.regioes.map((r) => marcavel('preferenciais', r, r, (c.regioesPreferenciais ?? []).includes(r)))}</div>
+        <span class="mudo mini">Quem busca nessas regiões vê a profissional primeiro. A escolha é dela.</span></fieldset>` : ''}
       <p class="mudo mini">No perfil aparece só o primeiro nome e a inicial do sobrenome. O celular não é mostrado aos clientes.</p>`,
     2: () => html`
       <fieldset class="pilha-curta"><legend class="rotulo">Tarefas que faz</legend>
@@ -137,7 +140,7 @@ export async function telaCadastro(ctx, rota) {
         ev.preventDefault();
         const f = new FormData(form);
         const alteracoes = {
-          1: () => ({ nome: f.get('nome'), email: String(f.get('email') ?? '').trim() || null, celular: String(f.get('celular')).replace(/\D/g, ''), anosExperiencia: Number(f.get('anosExperiencia')) || 0, regioes: f.getAll('regioes') }),
+          1: () => ({ nome: f.get('nome'), email: String(f.get('email') ?? '').trim() || null, celular: String(f.get('celular')).replace(/\D/g, ''), anosExperiencia: Number(f.get('anosExperiencia')) || 0, regioes: f.getAll('regioes'), regioesPreferenciais: f.getAll('preferenciais') }),
           2: () => ({ tarefas: f.getAll('tarefas'), naoFaz: String(f.get('naoFaz')).trim() }),
           3: () => ({ precos: { diaria: lerReais(f.get('diaria')) || 0, meiaDiaria: lerReais(f.get('meiaDiaria')) || 0, transporte: lerReais(f.get('transporte')) || 0, transportePorRegiao: lerTransportePorRegiao(f, c.regioes), descontoPacote: (Number(f.get('descontoPacote')) || 0) / 100 } }),
           4: () => ({ agenda: { diasDaSemana: f.getAll('dias').map(Number), inicio: Number(f.get('inicio')), fim: Number(f.get('fim')) } }),

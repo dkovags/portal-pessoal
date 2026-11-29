@@ -1,5 +1,6 @@
 import {
-  novaOcorrencia, resolverOcorrencia, calcularIndicadores, prazoDeContestacaoAberto, contestarConclusao, decidirRepasse,
+  novaOcorrencia, resolverOcorrencia, acolherOcorrencia, acompanharOcorrencia, pendenciaDoAcompanhamento,
+  coberturaPorRegiao, pausadoEm, restricaoVigente, calcularIndicadores, prazoDeContestacaoAberto, contestarConclusao, decidirRepasse,
   REPASSE, RegraDeNegocioViolada, PARAMETROS_PADRAO,
 } from '../dominio/index.js';
 import { comRepassesEmDia, pagarRepasse } from './repasses.js';
@@ -59,7 +60,8 @@ export function criarCasosDeOperacao(dep) {
         await dep.notificador.enviar({ para: a.diaristaId, canal: 'whatsapp', texto: 'O cliente relatou um problema no atendimento. O repasse fica em análise até a operação ouvir vocês.' });
       }
       if (o.gravidade === 'grave') {
-        await dep.notificador.enviar({ para: 'operacao', canal: 'email', texto: `Ocorrência grave aberta no atendimento ${a.id}. Responder em até 72h.` });
+        const horas = (parametros.ocorrencias ?? PARAMETROS_PADRAO.ocorrencias).acolhimentoGraveHoras;
+        await dep.notificador.enviar({ para: 'operacao', canal: 'email', texto: `Ocorrência grave aberta no atendimento ${a.id}. Acolha agora: responsável, medidas iniciais e próxima ação em até ${horas}h.` });
       }
       return o;
     },
@@ -73,9 +75,41 @@ export function criarCasosDeOperacao(dep) {
         || peso[x.gravidade] - peso[y.gravidade] || new Date(x.abertaEm) - new Date(y.abertaEm))) {
         const a = await dep.atendimentos.obter(o.atendimentoId);
         const [comNomes] = a ? await nomes([a]) : [null];
-        saida.push({ ...o, horasAberta: Math.floor((agora - new Date(o.abertaEm).getTime()) / 36e5), atendimento: comNomes });
+        saida.push({ ...o, horasAberta: Math.floor((agora - new Date(o.abertaEm).getTime()) / 36e5), atendimento: comNomes,
+          pendencia: pendenciaDoAcompanhamento(o, new Date(agora), (parametros.ocorrencias ?? PARAMETROS_PADRAO.ocorrencias).acolhimentoGraveHoras) });
       }
       return saida;
+    },
+
+    /** Resposta inicial a uma ocorrência: responsável, medidas iniciais e próxima ação com prazo. */
+    async acolherOcorrencia({ ocorrenciaId, responsavel, medidas, proximaAcao, prazo, por }) {
+      const o = (await dep.ocorrencias.listar()).find((x) => x.id === ocorrenciaId);
+      if (!o) throw new RegraDeNegocioViolada('NAO_ENCONTRADA', 'Ocorrência não encontrada.');
+      const acolhida = acolherOcorrencia(o, { responsavel, medidas, proximaAcao, prazo, por, agora: dep.relogio.agora() });
+      await dep.ocorrencias.salvar(acolhida);
+      return acolhida;
+    },
+
+    /** Registro de acompanhamento: o que foi feito e a próxima ação com prazo. */
+    async acompanharOcorrencia({ ocorrenciaId, texto, proximaAcao, prazo, por }) {
+      const o = (await dep.ocorrencias.listar()).find((x) => x.id === ocorrenciaId);
+      if (!o) throw new RegraDeNegocioViolada('NAO_ENCONTRADA', 'Ocorrência não encontrada.');
+      const atualizada = acompanharOcorrencia(o, { texto, proximaAcao, prazo, por, agora: dep.relogio.agora() });
+      await dep.ocorrencias.salvar(atualizada);
+      return atualizada;
+    },
+
+    /** Cobertura por região: principal (preferencial) e alternativa, só com profissionais disponíveis. */
+    async coberturaDasRegioes() {
+      const agora = dep.relogio.agora();
+      const hoje = `${agora.getFullYear()}-${String(agora.getMonth() + 1).padStart(2, '0')}-${String(agora.getDate()).padStart(2, '0')}`;
+      const ativas = [];
+      for (const d of await dep.diaristas.listar()) {
+        if (pausadoEm(d, hoje)) continue;
+        if (dep.medidas && restricaoVigente(await dep.medidas.daPessoa('diarista', d.id), agora)) continue;
+        ativas.push(d);
+      }
+      return coberturaPorRegiao(ativas);
     },
 
     /**
@@ -126,7 +160,9 @@ export function criarCasosDeOperacao(dep) {
       };
       const pares = [];
       for (const d of r.pares.slice(0, 15)) pares.push({ ...d, cliente: await nome('c', d.clienteId), diarista: await nome('d', d.diaristaId) });
-      return { ...r, pares, totalDePares: r.pares.length };
+      const semNovaReserva = [];
+      for (const d of r.semNovaReserva) semNovaReserva.push({ ...d, cliente: await nome('c', d.clienteId), diarista: await nome('d', d.diaristaId) });
+      return { ...r, pares, totalDePares: r.pares.length, semNovaReserva };
     },
   };
 }

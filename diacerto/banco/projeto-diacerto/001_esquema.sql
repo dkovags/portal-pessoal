@@ -35,7 +35,8 @@ create table diacerto.diaristas (
   folgas text[] not null default '{}',
   pausado_ate date,
   transporte_por_regiao jsonb not null default '{}'
-    constraint diaristas_transporte_por_regiao_check check (jsonb_typeof(transporte_por_regiao) = 'object')
+    constraint diaristas_transporte_por_regiao_check check (jsonb_typeof(transporte_por_regiao) = 'object'),
+  regioes_preferenciais text[] not null default '{}'
 );
 
 create table diacerto.disponibilidade (
@@ -185,6 +186,7 @@ create table diacerto.candidaturas (
   email text check (email = lower(email)),
   transporte_por_regiao jsonb not null default '{}'
     constraint candidaturas_transporte_por_regiao_check check (jsonb_typeof(transporte_por_regiao) = 'object'),
+  regioes_preferenciais text[] not null default '{}',
   check (status <> 'aprovada' or (diarista_id is not null and aceite_conduta_em is not null))
 );
 
@@ -201,6 +203,11 @@ create table diacerto.ocorrencias (
   resolucao text not null default '' check (length(resolucao) <= 1000),
   reembolso integer not null default 0 check (reembolso >= 0),
   contestacao boolean not null default false,
+  acolhida_em timestamptz,
+  responsavel text not null default '' constraint ocorrencias_responsavel_check check (length(responsavel) <= 120),
+  acompanhamentos jsonb not null default '[]' constraint ocorrencias_acompanhamentos_check check (jsonb_typeof(acompanhamentos) = 'array'),
+  proxima_acao text not null default '' constraint ocorrencias_proxima_acao_check check (length(proxima_acao) <= 300),
+  proxima_acao_ate timestamptz,
   check (tipo not in ('seguranca', 'acidente') or gravidade = 'grave'),
   check (tipo <> 'dano' or reembolso <= 50000),
   check (reembolso = 0 or tipo in ('dano', 'falta_diarista')),

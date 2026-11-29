@@ -7,7 +7,7 @@ import {
   resolverOcorrencia, canceladoPeloCliente, cancelarPelaDiarista, registrarFalta, registrarAusencia,
   substituicaoAberta, escopoParaSubstituta, CANCELADO_POR, validarUsoDoCupom, normalizarCodigo,
   agendaEfetiva, validarAgendaSemanal, validarPausa, pausadoEm, novaRecorrencia, datasDaRecorrencia, FREQUENCIAS, restricaoVigente,
-  STATUS, STATUS_ATIVOS, REPASSE, RegraDeNegocioViolada, PARAMETROS_PADRAO,
+  STATUS, STATUS_ATIVOS, REPASSE, RegraDeNegocioViolada, PARAMETROS_PADRAO, normalizarPreferenciais,
 } from '../dominio/index.js';
 import { chaveDia, deChave } from './datas.js';
 import { criarCasosDeCadastro } from './cadastro.js';
@@ -201,11 +201,13 @@ function montarCasos(dep) {
     return lista.filter((a) => a.status === STATUS.CONCLUIDO).length;
   }
 
-  function resumo(diarista, concluidos, duracao, regiao) {
+  /** @param {string} [regiao] região do preço (endereço) @param {string} [regiaoBuscada] para marcar a preferencial */
+  function resumo(diarista, concluidos, duracao, regiao, regiaoBuscada = regiao) {
     return {
       id: diarista.id, nome: diarista.nome, iniciais: diarista.iniciais,
       nota: media(diarista.avaliacoes), atendimentos: concluidos,
       anosExperiencia: diarista.anosExperiencia, tarefas: diarista.tarefas, regioes: diarista.regioes,
+      regioesPreferenciais: diarista.regioesPreferenciais ?? [], preferencial: Boolean(regiaoBuscada && (diarista.regioesPreferenciais ?? []).includes(regiaoBuscada)),
       verificada: Boolean(diarista.verificacao), duracao, horas: HORAS[duracao],
       totalAvulso: precoDe(diarista, duracao, 'avulso', 0, regiao).totalCliente, levaMateriais: Boolean(diarista.levaMateriais),
     };
@@ -239,7 +241,7 @@ function montarCasos(dep) {
           duracao = duracoes.find((du) => janela.fim - janela.inicio >= HORAS[du] + (du === 'diaria' ? 1 : 0));
           if (!duracao) continue;
         }
-        saida.push(resumo(d, await concluidosCom(d.id), duracao, regiaoDoPreco));
+        saida.push(resumo(d, await concluidosCom(d.id), duracao, regiaoDoPreco, f.regiao));
       }
       return filtrarBusca(saida, f);
     },
@@ -639,6 +641,7 @@ function montarCasos(dep) {
       const noMes = liberados.filter((a) => doMes(a.repasse.decididoEm));
       return {
         diarista: d,
+        preferenciaisMaximo: (parametros.regioes ?? PARAMETROS_PADRAO.regioes).preferenciaisMaximo,
         pendentes: ats.filter((a) => a.status === STATUS.SOLICITADO).sort((x, y) => x.inicio - y.inicio)
           .map((a) => ({ ...comNome(a), serie: a.recorrenciaId ? frequenciaDa.get(a.recorrenciaId) ?? 'Recorrente' : null })),
         agenda: agendaDe(d),
@@ -704,6 +707,15 @@ function montarCasos(dep) {
         await dep.notificador.enviar({ para: a.diaristaId, canal: 'whatsapp', texto: 'O cliente atualizou as instruções de acesso de um atendimento.' });
       }
       return local;
+    },
+
+    /** A profissional escolhe até N regiões preferenciais entre as que atende (N é parâmetro). */
+    async definirRegioesPreferenciais(diaristaId, preferenciais) {
+      const d = await dep.diaristas.obter(diaristaId);
+      if (!d) throw new RegraDeNegocioViolada('NAO_ENCONTRADA', 'Profissional não encontrada.');
+      const lista = normalizarPreferenciais(preferenciais, d.regioes, (parametros.regioes ?? PARAMETROS_PADRAO.regioes).preferenciaisMaximo);
+      await dep.diaristas.salvar({ ...d, regioesPreferenciais: lista });
+      return lista;
     },
 
     async atualizarPrecos(diaristaId, entrada) {

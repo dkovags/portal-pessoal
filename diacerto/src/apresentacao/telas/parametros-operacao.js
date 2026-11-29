@@ -24,6 +24,10 @@ export const CAMPOS_PARAMETROS = [
     ['piloto.tetoPerda', 'Teto de perda (R$)', 'reais', 'Teto de perda do piloto'],
     ['piloto.custoFixoMensal', 'Custo fixo por mês (R$)', 'reais', 'Custo fixo mensal'],
     ['piloto.divulgacaoMensal', 'Divulgação por mês (R$)', 'reais', 'Divulgação mensal']] },
+  { grupo: 'Regiões da profissional', campos: [
+    ['regioes.preferenciaisMaximo', 'Regiões preferenciais por profissional (máximo)', 'numero', 'Máximo de regiões preferenciais']] },
+  { grupo: 'Ocorrências graves', campos: [
+    ['ocorrencias.acolhimentoGraveHoras', 'Prazo para acolher (horas)', 'numero', 'Prazo para acolher ocorrência grave']] },
 ];
 const TODOS = CAMPOS_PARAMETROS.flatMap((g) => g.campos);
 const ROTULOS = Object.fromEntries(TODOS.map(([c, , tipo, rotulo]) => [c, { rotulo, tipo }]));

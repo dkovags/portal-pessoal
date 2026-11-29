@@ -109,6 +109,7 @@ const REGRAS = {
     responderSerie: ([p = {}], perfil) => [{ ...p, diaristaId: perfil.diaristaId }],
     registrarAusenciaDoCliente: ([p = {}], perfil) => [{ ...p, diaristaId: perfil.diaristaId }],
     definirDisponibilidade: ([, data, janela], perfil) => [perfil.diaristaId, data, janela],
+    definirRegioesPreferenciais: ([, preferenciais], perfil) => [perfil.diaristaId, preferenciais],
     obterPerfil: ([id, duracao, onde = {}]) => [id, duracao, { regiao: onde.regiao }],
     registrarAceites: aceitarComoEuMesmo,
     registrarOcorrencia: async ([p = {}], perfil, dep) => {
@@ -136,6 +137,7 @@ export async function autorizar(nome, args, perfil, dep, email = null) {
     if (nome === 'removerAcesso') return [args[0], perfil.email];
     if (nome === 'alterarParametros') return [{ ...(args[0] ?? {}), alteradoPor: perfil.email }];
     if (['abrirMedida', 'decidirMedida', 'responderSolicitacaoTitular'].includes(nome)) return [{ ...(args[0] ?? {}), autor: perfil.email }];
+    if (['acolherOcorrencia', 'acompanharOcorrencia'].includes(nome)) return [{ ...(args[0] ?? {}), por: perfil.email }];
     if (nome === 'registrarAceites') return aceitarComoEuMesmo(args, perfil);
     if (nome === 'autocadastrarCliente') return SEM_PERFIL.autocadastrarCliente(args, perfil.email);
     return args;

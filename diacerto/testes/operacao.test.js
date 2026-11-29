@@ -44,8 +44,8 @@ test('indicadores: recompra, vazamento e cancelamento sobre dados controlados', 
   const ind = Object.fromEntries(r.indicadores.map((i) => [i.id, i]));
   assert.equal(ind.recompra.valor, 1 / 3);
   assert.equal(ind.recompra.faixa, 'amarelo');
-  assert.equal(ind.vazamento.valor, 1 / 2);
-  assert.equal(ind.vazamento.faixa, 'vermelho');
+  assert.equal(ind.semNovaReserva.valor, 1 / 2);
+  assert.equal(ind.semNovaReserva.faixa, 'vermelho');
   assert.equal(ind.cancelamento.valor, 1 / 6);
   assert.equal(ind.margem.valor, 3237);
   assert.equal(ind.margem.faixa, 'verde');

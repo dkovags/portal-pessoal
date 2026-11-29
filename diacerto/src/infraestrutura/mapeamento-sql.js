@@ -7,7 +7,7 @@ export { dia as chaveDia };
 export function diaristaDeLinha(l) {
   return {
     id: l.id, nome: l.nome, iniciais: l.iniciais, anosExperiencia: l.anos_experiencia,
-    regioes: l.regioes ?? [], tarefas: l.tarefas ?? [], naoFaz: l.nao_faz ?? '',
+    regioes: l.regioes ?? [], regioesPreferenciais: l.regioes_preferenciais ?? [], tarefas: l.tarefas ?? [], naoFaz: l.nao_faz ?? '',
     precos: { diaria: l.diaria, meiaDiaria: l.meia_diaria, transporte: l.transporte, transportePorRegiao: l.transporte_por_regiao ?? {}, descontoPacote: Number(l.desconto_pacote) },
     disponibilidade: Object.fromEntries((l.disponibilidade ?? []).map((x) => [x.data, { inicio: x.hora_inicio, fim: x.hora_fim }])),
     verificacao: l.verificacao_data ? { data: l.verificacao_data, resultado: l.verificacao_resultado } : null,
@@ -20,7 +20,7 @@ export function diaristaDeLinha(l) {
 export function linhaDeDiarista(d) {
   return {
     id: d.id, nome: d.nome, iniciais: d.iniciais, anos_experiencia: d.anosExperiencia,
-    regioes: d.regioes, tarefas: d.tarefas, nao_faz: d.naoFaz,
+    regioes: d.regioes, regioes_preferenciais: d.regioesPreferenciais ?? [], tarefas: d.tarefas, nao_faz: d.naoFaz,
     diaria: d.precos.diaria, meia_diaria: d.precos.meiaDiaria, transporte: d.precos.transporte, transporte_por_regiao: d.precos.transportePorRegiao ?? {},
     desconto_pacote: d.precos.descontoPacote,
     verificacao_data: d.verificacao?.data ?? null, verificacao_resultado: d.verificacao?.resultado ?? null,
@@ -99,7 +99,7 @@ export const parametroDeLinha = (l) => ({
 });
 
 export const candidaturaDeLinha = (l) => ({
-  id: l.id, nome: l.nome, celular: l.celular, status: l.status, regioes: l.regioes ?? [], tarefas: l.tarefas ?? [],
+  id: l.id, nome: l.nome, celular: l.celular, status: l.status, regioes: l.regioes ?? [], regioesPreferenciais: l.regioes_preferenciais ?? [], tarefas: l.tarefas ?? [],
   naoFaz: l.nao_faz ?? '', anosExperiencia: l.anos_experiencia ?? 0,
   precos: { diaria: l.diaria, meiaDiaria: l.meia_diaria, transporte: l.transporte, transportePorRegiao: l.transporte_por_regiao ?? {}, descontoPacote: Number(l.desconto_pacote) },
   agenda: { diasDaSemana: l.agenda_dias ?? [], inicio: l.agenda_inicio, fim: l.agenda_fim },
@@ -108,7 +108,7 @@ export const candidaturaDeLinha = (l) => ({
 });
 
 export const linhaDeCandidatura = (c) => ({
-  id: c.id, nome: c.nome, celular: c.celular, status: c.status, regioes: c.regioes, tarefas: c.tarefas,
+  id: c.id, nome: c.nome, celular: c.celular, status: c.status, regioes: c.regioes, regioes_preferenciais: c.regioesPreferenciais ?? [], tarefas: c.tarefas,
   nao_faz: c.naoFaz, anos_experiencia: Number(c.anosExperiencia) || 0,
   diaria: c.precos.diaria, meia_diaria: c.precos.meiaDiaria, transporte: c.precos.transporte, transporte_por_regiao: c.precos.transportePorRegiao ?? {}, desconto_pacote: c.precos.descontoPacote,
   agenda_dias: c.agenda.diasDaSemana, agenda_inicio: c.agenda.inicio, agenda_fim: c.agenda.fim,
@@ -121,12 +121,18 @@ export const ocorrenciaDeLinha = (l) => ({
   descricao: l.descricao, status: l.status, abertaEm: new Date(l.aberta_em),
   resolvidaEm: l.resolvida_em ? new Date(l.resolvida_em) : null, resolucao: l.resolucao ?? '', reembolso: l.reembolso ?? 0,
   contestacao: Boolean(l.contestacao),
+  acolhidaEm: l.acolhida_em ? new Date(l.acolhida_em) : null, responsavel: l.responsavel ?? '',
+  acompanhamentos: (l.acompanhamentos ?? []).map((x) => ({ ...x, em: new Date(x.em), prazo: x.prazo ? new Date(x.prazo) : null })),
+  proximaAcao: l.proxima_acao ?? '', proximaAcaoAte: l.proxima_acao_ate ? new Date(l.proxima_acao_ate) : null,
 });
 export const linhaDeOcorrencia = (o) => ({
   id: o.id, atendimento_id: o.atendimentoId, tipo: o.tipo, gravidade: o.gravidade, aberto_por: o.abertoPor,
   descricao: o.descricao, status: o.status, aberta_em: new Date(o.abertaEm).toISOString(),
   resolvida_em: o.resolvidaEm ? new Date(o.resolvidaEm).toISOString() : null, resolucao: o.resolucao, reembolso: o.reembolso,
   contestacao: Boolean(o.contestacao),
+  acolhida_em: o.acolhidaEm ? new Date(o.acolhidaEm).toISOString() : null, responsavel: o.responsavel ?? '',
+  acompanhamentos: o.acompanhamentos ?? [], proxima_acao: o.proximaAcao ?? '',
+  proxima_acao_ate: o.proximaAcaoAte ? new Date(o.proximaAcaoAte).toISOString() : null,
 });
 
 export const cupomDeLinha = (l) => ({

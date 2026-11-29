@@ -196,6 +196,11 @@ na aba Parâmetros, e a versão em vigor fica em `diacerto.parametros`:
 - Comissão sobre o serviço*: 20% no avulso e 15% no pacote. Nunca incide sobre o transporte.
 - Transporte definido pela diarista: um valor padrão e, se quiser, um valor por região que atende. O cliente paga o da
   região do endereço dele (travado no pacote), e o transporte vai inteiro para ela.
+- Regiões preferenciais*: a diarista marca até 3 entre as que atende; na busca, quem prefere a região aparece primeiro.
+  A operação vê a cobertura de cada região (principal = preferencial, alternativa = só atende).
+- Ocorrência grave: acolhimento em até 2h* (responsável, medidas iniciais e próxima ação com prazo), separado da
+  resolução. O indicador mede falta de acolhimento e próxima ação vencida, não a duração do caso.
+- Indicadores em três situações (seguir, ajustar e reavaliar, suspender), com as fronteiras escritas em cada um.
 - Taxa de serviço do cliente*: R$ 15 no avulso e R$ 12 no pacote.
 - Cupom custeado pela plataforma, limitado à receita dela; nunca reduz o que a diarista recebe. Não vale no pacote.
 - Pacote* de 4 atendimentos, desconto definido pela diarista (até 30%), validade de 3 meses.

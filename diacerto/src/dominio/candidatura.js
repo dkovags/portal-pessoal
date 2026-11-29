@@ -37,7 +37,7 @@ export function novaCandidatura(dados) {
   if (!/^\d{10,11}$/.test(celular)) throw new RegraDeNegocioViolada('CELULAR', 'Informe o celular com DDD, só números.');
   return {
     id: dados.id, nome, celular, status: STATUS_CANDIDATURA.CONTATO,
-    regioes: dados.regiao ? [dados.regiao] : [], tarefas: [], naoFaz: '', anosExperiencia: 0,
+    regioes: dados.regiao ? [dados.regiao] : [], regioesPreferenciais: [], tarefas: [], naoFaz: '', anosExperiencia: 0,
     precos: { diaria: 0, meiaDiaria: 0, transporte: 0, transportePorRegiao: {}, descontoPacote: 0 },
     agenda: { diasDaSemana: [], inicio: 8, fim: 17 },
     verificacao: Object.fromEntries(ITENS_VERIFICACAO.map((i) => [i.id, { resultado: 'pendente', data: null }])),

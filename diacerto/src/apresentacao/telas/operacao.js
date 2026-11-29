@@ -1,7 +1,7 @@
 import { html } from '../html.js';
 import { erro } from '../componentes.js';
 import { moeda, dataCurta, horario } from '../formatos.js';
-import { TIPOS_OCORRENCIA, GRAVIDADES, ABERTO_POR, PAPEIS, REGIOES_PILOTO, CANCELADO_POR } from '../../dominio/index.js';
+import { TIPOS_OCORRENCIA, GRAVIDADES, ABERTO_POR, PAPEIS, REGIOES_PILOTO, CANCELADO_POR, SITUACOES, SITUACOES_DE_COBERTURA } from '../../dominio/index.js';
 import { abaParametros } from './parametros-operacao.js';
 import { abaCupons } from './cupons-operacao.js';
 import { abaRegulamento, abaAuditoria } from './regulamento-operacao.js';
@@ -9,7 +9,7 @@ import { abaTitular, abaReceita } from './titular-operacao.js';
 
 const ABAS = [['cadastros', 'Cadastros'], ['atendimentos', 'Atendimentos'], ['ocorrencias', 'Ocorrências'], ['indicadores', 'Indicadores'], ['cupons', 'Cupons'], ['parametros', 'Parâmetros'], ['regulamento', 'Regulamento'], ['titular', 'LGPD'], ['receita', 'Receita'], ['acessos', 'Acessos'], ['auditoria', 'Auditoria']];
 const STATUS_AT = { solicitado: 'Aguardando aceite', aceito: 'Confirmado', em_andamento: 'Em andamento', concluido: 'Concluído', recusado: 'Recusado', cancelado: 'Cancelado' };
-const FAIXA = { verde: 'Seguir', amarelo: 'Ajustar', vermelho: 'Parar ou mudar', sem_dados: 'Sem dados ainda' };
+const PENDENCIA = { sem_acolhimento: 'Sem acolhimento no prazo', acao_vencida: 'Próxima ação vencida' };
 
 const ROTULO = { contato: 'Pediu contato', em_cadastro: 'Em cadastro', aprovada: 'Aprovada', reprovada: 'Reprovada' };
 const celularFormatado = (c) => (c.length === 11 ? `(${c.slice(0, 2)}) ${c.slice(2, 7)}-${c.slice(7)}` : `(${c.slice(0, 2)}) ${c.slice(2, 6)}-${c.slice(6)}`);
@@ -84,6 +84,8 @@ async function abaOcorrencias(ctx, rota) {
           <span class="mudo pequeno">${o.descricao}</span>
           ${o.atendimento ? html`<span class="mudo mini">${o.atendimento.clienteNome} com ${o.atendimento.diaristaNome}, ${dataCurta(o.atendimento.inicio)} · relatado por ${ABERTO_POR[o.abertoPor].toLowerCase()}</span>` : ''}
           ${o.reembolso ? html`<span class="mini desconto">Reembolso de ${moeda(o.reembolso)}</span>` : ''}
+          ${o.pendencia ? html`<span class="mini alerta-texto"><strong>${PENDENCIA[o.pendencia]}</strong></span>`
+            : o.status === 'aberta' && o.acolhidaEm ? html`<span class="mudo mini">Responsável: ${o.responsavel}. Próxima ação até ${new Date(o.proximaAcaoAte).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}.</span>` : ''}
         </a>`)}
     </section>` };
 }
@@ -96,7 +98,7 @@ function valorIndicador(i) {
 }
 
 async function abaIndicadores(ctx) {
-  const r = await ctx.casos.indicadoresDoPiloto();
+  const [r, cobertura] = await Promise.all([ctx.casos.indicadoresDoPiloto(), ctx.casos.coberturaDasRegioes()]);
   return { html: html`
     <section class="grade2">
       <div class="cartao pilha-curta"><span class="mudo mini">Atendimentos concluídos no mês</span><strong class="preco">${r.mes.atendimentos}</strong></div>
@@ -109,9 +111,24 @@ async function abaIndicadores(ctx) {
       ${r.indicadores.map((i) => html`
         <div class="cartao pilha-curta indicador ${i.faixa}">
           <div class="entre"><strong class="pequeno">${i.rotulo}</strong><strong class="preco">${valorIndicador(i)}</strong></div>
-          <span class="semaforo ${i.faixa}">${FAIXA[i.faixa]}</span>
+          <span class="semaforo ${i.faixa}">${SITUACOES[i.faixa]}</span>
           <span class="mudo mini">${i.regra}</span>
+          <span class="mudo mini">${i.faixas}</span>
+          ${i.faixa === 'amarelo' ? html`<span class="mini"><strong>Registre a ação, o responsável e o prazo da nova avaliação.</strong></span>` : ''}
         </div>`)}
+    </section>
+    <h2 class="subtitulo">Cobertura por região</h2>
+    <section class="cartao pilha-curta">
+      <table class="tabela pequeno"><thead><tr><th scope="col">Região</th><th scope="col">Principal (preferencial)</th><th scope="col">Alternativa (só atende)</th><th scope="col">Situação</th></tr></thead>
+        <tbody>${cobertura.map((c) => html`<tr class="${c.situacao === 'principal_e_alternativa' ? '' : html`alerta`}"><td>${c.regiao}${c.nucleo ? '' : ' (2º momento)'}</td><td>${c.principais.map((d) => d.nome).join(', ') || '–'}</td><td>${c.alternativas.map((d) => d.nome).join(', ') || '–'}</td><td>${SITUACOES_DE_COBERTURA[c.situacao]}</td></tr>`)}</tbody></table>
+      <span class="mudo mini">Só profissionais disponíveis (sem pausa nem medida em vigor). Anuncie apenas regiões com cobertura principal e alternativa; ter duas cadastradas não garante substituição no mesmo dia.</span>
+    </section>
+    <h2 class="subtitulo">Duplas sem nova reserva</h2>
+    <section class="cartao pilha-curta">
+      ${r.semNovaReserva.length === 0 ? html`<span class="mudo pequeno">Nenhuma dupla com 2 ou mais atendimentos parada há 30 dias.</span>` : html`
+      <table class="tabela pequeno"><thead><tr><th scope="col">Cliente e profissional</th><th scope="col">Último atendimento</th></tr></thead>
+        <tbody>${r.semNovaReserva.map((d) => html`<tr><td>${d.cliente} · ${d.diarista}</td><td>${new Date(d.ultimoAtendimento).toLocaleDateString('pt-BR')}</td></tr>`)}</tbody></table>`}
+      <span class="mudo mini">Investigue a causa com as partes (preço, agenda, mudança de necessidade, insatisfação ou contratação direta, se informada). Sem nova reserva não prova contratação por fora.</span>
     </section>
     <h2 class="subtitulo">Resultado acumulado do piloto</h2>
     <section class="cartao pilha-curta pequeno">
