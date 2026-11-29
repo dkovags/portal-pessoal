@@ -87,3 +87,7 @@ button.link-forte{background:none;border:none;padding:4px 2px;font-family:inheri
 .borda-forte{border:2px solid var(--primaria)}
 .cartao.escuro textarea{background:#fff}
 @media print{.faixa,.abas,.topo a,.topo button,[data-imprimir],.fixo{display:none!important}body{background:#fff}.cartao{box-shadow:none;border:1px solid #ccc}}
+.conversa{gap:8px}.balao{max-width:85%;padding:9px 12px;border-radius:14px;background:var(--cartao);border:1px solid var(--linha);display:flex;flex-direction:column;gap:3px;align-self:flex-start}.balao.minha{align-self:flex-end;background:var(--primaria-clara);border-color:transparent}
+.chip-check{display:inline-flex}.chip-check input{position:absolute;opacity:0;width:1px;height:1px}.chip-check span{display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border-radius:999px;border:1.5px solid var(--borda);background:#fff;font:600 13px Inter,sans-serif;cursor:pointer}.chip-check input:checked+span{background:var(--primaria-clara);border-color:var(--primaria);color:var(--primaria-escura)}.chip-check input:focus-visible+span{outline:2px solid var(--primaria);outline-offset:2px}
+.tabela{width:100%;border-collapse:collapse}.tabela th,.tabela td{text-align:left;padding:6px 4px;border-bottom:1px solid var(--linha);vertical-align:top}.tabela th{font-weight:600;color:var(--mudo)}.tabela tr.alerta td{background:var(--ambar-claro)}
+.faixa-idioma{margin:0;background:var(--primaria-clara);color:var(--primaria-escura);font-size:12.5px;padding:6px 16px;text-align:center}

@@ -1,5 +1,5 @@
 import {
-  calcularAtendimento, validarPrecosDaDiarista, verificarLimiteSemanal, verificarJanela,
+  calcularAtendimento, filtrarBusca, validarPrecosDaDiarista, verificarLimiteSemanal, verificarJanela,
   calcularCancelamentoPeloCliente, novoAtendimento, mudarStatus, confirmarChegada, remarcarAtendimento,
   novoPacote, situacaoDoPacote, encerrarPacote as fecharPacote, aplicarParametros,
   novoLocal, normalizarInstrucoes, localVisivelParaDiarista, instrucoesEditaveis, novoImovel, novoEscopo,
@@ -19,6 +19,7 @@ import { comRepassesEmDia, pagarRepasse } from './repasses.js';
 import { criarCasosDeCupons } from './cupons.js';
 import { criarCasosDeRegulamento } from './regulamento.js';
 import { criarCasosDeAuditoria } from './auditoria.js';
+import { criarCasosDeMensagens } from './mensagens.js';
 import { criarCasosDeTitular } from './titular.js';
 import { criarCasosDeFinanceiro } from './financeiro.js';
 
@@ -199,7 +200,7 @@ function montarCasos(dep) {
       nota: media(diarista.avaliacoes), atendimentos: concluidos,
       anosExperiencia: diarista.anosExperiencia, tarefas: diarista.tarefas, regioes: diarista.regioes,
       verificada: Boolean(diarista.verificacao), duracao, horas: HORAS[duracao],
-      totalAvulso: precoDe(diarista, duracao, 'avulso').totalCliente,
+      totalAvulso: precoDe(diarista, duracao, 'avulso').totalCliente, levaMateriais: Boolean(diarista.levaMateriais),
     };
   }
 
@@ -214,7 +215,8 @@ function montarCasos(dep) {
     ...(dep.auditoria ? criarCasosDeAuditoria(dep) : {}),
     ...(dep.solicitacoes && dep.perfis ? criarCasosDeTitular(dep) : {}),
     ...criarCasosDeFinanceiro(dep),
-    /** @param {{regiao?:string, data?:string, duracao?:'diaria'|'meiaDiaria'|'todas'}} f */
+    ...(dep.mensagens ? criarCasosDeMensagens(dep) : {}),
+    /** @param {{regiao?:string, data?:string, duracao?:'diaria'|'meiaDiaria'|'todas', tarefas?:string[], precoMax?:number, notaMin?:number, levaMateriais?:boolean, ordem?:string}} f */
     async buscarProfissionais(f = {}) {
       const lista = await dep.diaristas.listar({ regiao: f.regiao });
       const duracoes = f.duracao && f.duracao !== 'todas' ? [f.duracao] : ['diaria', 'meiaDiaria'];
@@ -231,7 +233,7 @@ function montarCasos(dep) {
         }
         saida.push(resumo(d, await concluidosCom(d.id), duracao));
       }
-      return saida;
+      return filtrarBusca(saida, f);
     },
 
     async obterPerfil(diaristaId, duracao = 'diaria') {

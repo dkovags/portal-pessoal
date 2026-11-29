@@ -42,6 +42,13 @@
  */
 /**
  * Pedidos do titular de dados (RF16).
+ * @typedef {object} RepositorioMensagens
+ * @property {(atendimentoId:string)=>Promise<any[]>} doAtendimento
+ * @property {(atendimentoIds:string[])=>Promise<any[]>} doAtendimentos
+ * @property {(m:any)=>Promise<void>} salvar
+ */
+
+/**
  * @typedef {object} RepositorioSolicitacoes
  * @property {(id:string) => Promise<any|null>} obter @property {() => Promise<any[]>} listar
  * @property {(tipo:string, id:string) => Promise<any[]>} daPessoa @property {(s:any) => Promise<void>} salvar

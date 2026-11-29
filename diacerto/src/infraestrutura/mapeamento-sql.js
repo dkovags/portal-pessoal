@@ -179,3 +179,12 @@ export const linhaDeSolicitacao = (s) => ({
   prazo: new Date(s.prazo).toISOString(), status: s.status, resposta: s.resposta ?? '', respondida_por: s.respondidaPor ?? null,
   respondida_em: s.respondidaEm ? new Date(s.respondidaEm).toISOString() : null,
 });
+
+export const mensagemDeLinha = (l) => ({
+  id: l.id, atendimentoId: l.atendimento_id, autor: { tipo: l.autor_tipo, id: l.autor_id }, texto: l.texto,
+  contatoOculto: Boolean(l.contato_oculto), enviadaEm: new Date(l.enviada_em), lidaEm: l.lida_em ? new Date(l.lida_em) : null,
+});
+export const linhaDeMensagem = (m) => ({
+  id: m.id, atendimento_id: m.atendimentoId, autor_tipo: m.autor.tipo, autor_id: m.autor.id, texto: m.texto,
+  contato_oculto: Boolean(m.contatoOculto), enviada_em: new Date(m.enviadaEm).toISOString(), lida_em: m.lidaEm ? new Date(m.lidaEm).toISOString() : null,
+});

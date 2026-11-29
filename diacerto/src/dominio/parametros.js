@@ -18,7 +18,10 @@ export const PARAMETROS_PADRAO = Object.freeze({
     seguro: reais(4), reserva: reais(4), suporte: reais(8) }),
   // faixas dos critérios de interrupção (propostas para calibrar)
   metasPiloto: Object.freeze({ recompraVerde: 0.5, recompraVermelho: 0.3, vazamentoVerde: 0.15, vazamentoVermelho: 0.3,
-    cancelamentoVerde: 0.1, cancelamentoVermelho: 0.2, faltaVerde: 0.05, faltaVermelho: 0.1, margemVerde: reais(15) }),
+    cancelamentoVerde: 0.1, cancelamentoVermelho: 0.2, faltaVerde: 0.05, faltaVermelho: 0.1, margemVerde: reais(15),
+    perdaVerde: 0.5, perdaVermelho: 0.8 }),
+  // RF21: orçamento do piloto (hipóteses a trocar pelos valores decididos; só a operação vê)
+  piloto: Object.freeze({ tetoPerda: reais(10000), custoFixoMensal: reais(1500), divulgacaoMensal: reais(500) }),
 });
 
 // Parâmetros que a operação pode alterar (RF7). A janela de funcionamento e o limite semanal
@@ -30,11 +33,12 @@ export const LIMITES_EDITAVEIS = Object.freeze({
   piso: { diaria: [reais(50), reais(1000)], meiaDiaria: [reais(30), reais(1000)] },
   cancelamento: { horasGratuitas: [0, 168], percentualDevidoDiarista: [0, 1] },
   pacote: { quantidade: [2, 20], descontoMaximo: [0, 0.3], validadeMeses: [1, 24] },
+  piloto: { tetoPerda: [0, reais(1000000)], custoFixoMensal: [0, reais(100000)], divulgacaoMensal: [0, reais(100000)] },
 });
 const INTEIROS = new Set(['taxaCliente.avulso', 'taxaCliente.pacote', 'piso.diaria', 'piso.meiaDiaria',
-  'cancelamento.horasGratuitas', 'pacote.quantidade', 'pacote.validadeMeses']);
+  'cancelamento.horasGratuitas', 'pacote.quantidade', 'pacote.validadeMeses', 'piloto.tetoPerda', 'piloto.custoFixoMensal', 'piloto.divulgacaoMensal']);
 
-/** Só a parte editável dos parâmetros, validada. @returns {{comissao, taxaCliente, piso, cancelamento, pacote}} */
+/** Só a parte editável dos parâmetros, validada. @returns {{comissao, taxaCliente, piso, cancelamento, pacote, piloto}} */
 export function validarParametros(valores) {
   const saida = {};
   for (const [grupo, campos] of Object.entries(LIMITES_EDITAVEIS)) {

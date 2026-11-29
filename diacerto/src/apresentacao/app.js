@@ -22,13 +22,15 @@ import { telaTermos, documentoLegal } from './telas/termos.js';
 import { telaPacotes } from './telas/pacotes.js';
 import { telaComprarPacote } from './telas/comprar-pacote.js';
 import { telaMeusDados, telaRecibo, telaInforme } from './telas/meus-dados.js';
+import { telaConversa } from './telas/conversa.js';
 import { TEXTOS_LEGAIS } from './textos-legais.js';
 import { html } from './html.js';
+import { idiomaSalvo, salvarIdioma, aplicarIdioma, ROTAS_SO_EM_PORTUGUES, IDIOMAS } from './idioma/index.js';
 
 const ROTAS = {
   '': telaInicio, busca: telaBusca, profissional: telaPerfil, reserva: telaReserva,
   minhas: telaMinhas, diarista: telaDiarista, ajuda: telaAjuda, remarcar: telaRemarcar, trabalhe: telaTrabalhe,
-  pacotes: telaPacotes, pacote: telaComprarPacote, 'meus-dados': telaMeusDados, recibo: telaRecibo, informe: telaInforme, termos: telaTermos, 'boas-vindas': telaBoasVindas,
+  pacotes: telaPacotes, pacote: telaComprarPacote, 'meus-dados': telaMeusDados, recibo: telaRecibo, informe: telaInforme, conversa: telaConversa, termos: telaTermos, 'boas-vindas': telaBoasVindas,
   operacao: (ctx, rota) => ({ cadastro: telaCadastro, atendimento: telaAtendimentoOperacao }[rota.params[0]] ?? telaOperacao)(ctx, rota),
 };
 
@@ -107,6 +109,7 @@ function montarApp(raiz, casos, info) {
   let rotaAtual = lerRota();
 
   const operacao = info.papel === 'operacao';
+  let idioma = idiomaSalvo();
   const ctx = {
     casos,
     info,
@@ -134,15 +137,21 @@ function montarApp(raiz, casos, info) {
 
   async function desenhar(mudouDeTela = true) {
     const tela = telaDa(rotaAtual);
+    // RF19: inglês só nas telas do cliente e do visitante
+    const traduzivel = info.papel !== 'diarista' && !ROTAS_SO_EM_PORTUGUES.has(rotaAtual.nome);
     try {
       const r = await tela(ctx, rotaAtual);
       raiz.innerHTML = String(html`
         <div class="faixa-prototipo" role="note">${info.modo === 'servidor'
           ? html`Protótipo · ${info.email} · <button type="button" class="link-claro" data-sair>Sair</button>`
           : 'Demonstração com dados fictícios, só neste navegador'}${operacao ? html` ·
-          <a href="#/">Ver como cliente</a> · <a href="#/diarista">Ver como diarista</a> · <a href="#/operacao">Ver como operação</a> · <a href="#/boas-vindas">Ver cadastro</a>` : ''}</div>
+          <a href="#/">Ver como cliente</a> · <a href="#/diarista">Ver como diarista</a> · <a href="#/operacao">Ver como operação</a> · <a href="#/boas-vindas">Ver cadastro</a>` : ''}${traduzivel ? html` ·
+          <button type="button" class="link-claro" data-idioma="${idioma === 'en' ? 'pt' : 'en'}" lang="${idioma === 'en' ? 'pt-BR' : 'en'}" data-sem-traducao>${idioma === 'en' ? IDIOMAS.pt : IDIOMAS.en}</button>` : ''}</div>
+        ${traduzivel && idioma === 'en' ? html`<p class="faixa-idioma" role="note" data-sem-traducao lang="en">Some messages and the legal documents are in Portuguese only; the Portuguese version prevails.</p>` : ''}
         <main class="tela">${r.html}</main>`);
       raiz.querySelector('[data-sair]')?.addEventListener('click', info.sair);
+      raiz.querySelector('[data-idioma]')?.addEventListener('click', (ev) => { idioma = ev.currentTarget.dataset.idioma; salvarIdioma(idioma); desenhar(false); });
+      aplicarIdioma(raiz, traduzivel ? idioma : 'pt');
       r.ligar?.(raiz);
       if (mudouDeTela) { window.scrollTo(0, 0); raiz.querySelector('h1')?.focus?.(); }
     } catch (falha) {

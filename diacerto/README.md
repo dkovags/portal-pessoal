@@ -62,6 +62,7 @@ a raiz (`apresentacao/api/funcao.js`) usa os repositórios Postgres.
 
 - Projeto atual: `banco/projeto-diacerto/001_esquema.sql` (esquema) e `002_carga_ficticia.sql`
   (gerado por `node banco/gerar-carga.js`).
+- `banco/projeto-diacerto/013`: mensagens dentro do atendimento (só cria a tabela).
 - `banco/projeto-diacerto/012`: pedidos do titular de dados (só cria a tabela).
 - `banco/projeto-diacerto/011`: medidas, bloqueios e trilha de auditoria (só cria tabelas).
 - `banco/projeto-diacerto/010`: agenda semanal, folgas, pausa e recorrências (só acrescenta).
@@ -150,6 +151,18 @@ a raiz (`apresentacao/api/funcao.js`) usa os repositórios Postgres.
   prazo de 15 dias. Na aba LGPD, a operação responde; a exclusão atendida anonimiza nome, contato e endereços,
   encerra recorrências e tira o acesso, mas espera atendimentos em aberto e saldo de pacote. Ficam os registros de
   pagamento e de aceite exigidos por lei, sem identificar a pessoa.
+- **Mensagens (RF18, `#/conversa/<atendimento>`):** cliente e profissional conversam pelo app do pedido até 7 dias
+  depois do atendimento. Telefone, e-mail e links de mensageiro são trocados por "[contato oculto]"; o aviso no
+  WhatsApp não leva o conteúdo. A operação lê a conversa na tela do atendimento para apurar reclamações.
+- **Acessibilidade (RF19):** "Ouvir pedido" lê o pedido novo em voz alta para a profissional (voz do aparelho, sem
+  endereço). O cliente troca a interface para inglês na faixa do topo; telas da profissional e da operação, mensagens
+  de erro e documentos legais ficam em português (a versão em português prevalece).
+- **Busca (RF20):** filtros por tarefas, preço máximo, avaliação mínima e "leva os produtos", e ordem por indicação,
+  preço ou avaliação.
+- **Acompanhamento do piloto (RF21):** na aba Indicadores, perda acumulada comparada ao teto, custo por cliente
+  conquistado (divulgação e cupons do 1º atendimento contra a margem por cliente) e frequência por dupla nas últimas
+  5 semanas, com as duplas no limite semanal destacadas. Teto, custo fixo e divulgação mensal ficam na aba Parâmetros
+  e só a operação os vê.
 - **Recibos e extratos (RF17):** recibo por atendimento (`#/recibo/<id>`, para imprimir ou salvar em PDF; não é nota
   fiscal), extrato mensal e informe anual da profissional (`#/informe/<ano>`) e, na aba Receita, a receita da
   plataforma no mês (comissão + taxa do cliente, menos cupons) com CSV para o contador emitir a nota.

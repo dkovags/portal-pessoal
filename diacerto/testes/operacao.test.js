@@ -71,5 +71,5 @@ test('operação: lista de atendimentos com nomes e filtro', async () => {
   assert.equal(pendentes.length, 1);
   assert.equal(pendentes[0].clienteNome, 'Carlos M.');
   const ind = await casos.indicadoresDoPiloto();
-  assert.equal(ind.indicadores.length, 6);
+  assert.equal(ind.indicadores.length, 9);
 });

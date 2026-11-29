@@ -20,4 +20,6 @@ export * from './recorrencia.js';
 export * from './regulamento.js';
 export * from './auditoria.js';
 export * from './titular.js';
+export * from './mensagem.js';
+export * from './busca.js';
 export * from './financeiro.js';

@@ -206,3 +206,13 @@ export function repositorioSolicitacoesEmMemoria() {
     async salvar(s) { dados.set(s.id, clonar(s)); },
   };
 }
+
+/** @returns {import('../../aplicacao/portas.js').RepositorioMensagens} */
+export function repositorioMensagensEmMemoria() {
+  const dados = new Map();
+  return {
+    async doAtendimento(id) { return [...dados.values()].filter((m) => m.atendimentoId === id).map(clonar); },
+    async doAtendimentos(ids) { const s = new Set(ids); return [...dados.values()].filter((m) => s.has(m.atendimentoId)).map(clonar); },
+    async salvar(m) { dados.set(m.id, clonar(m)); },
+  };
+}

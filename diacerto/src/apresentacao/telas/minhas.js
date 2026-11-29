@@ -18,6 +18,7 @@ export async function telaMinhas(ctx) {
   const pendentes = await ctx.casos.pendentesDeAvaliacao({ clienteId: ctx.sessao.clienteId });
   const confirmar = await ctx.casos.conclusoesParaConfirmar({ clienteId: ctx.sessao.clienteId });
   const substituir = await ctx.casos.substituicoesPendentes({ clienteId: ctx.sessao.clienteId });
+  const naoLidas = await ctx.casos.mensagensNaoLidas({ pessoa });
   const proximo = lista.map((x) => x.proximo && { ...x.proximo, nome: x.diarista.nome, pacote: x.pacote }).filter(Boolean)
     .sort((a, b) => a.inicio - b.inicio)[0];
   return { html: html`
@@ -39,6 +40,7 @@ export async function telaMinhas(ctx) {
       <section class="cartao pilha-curta borda-forte" aria-label="Confirmar atendimento">
         <strong>${c.com} marcou o atendimento de ${dataCurta(c.inicio)} como concluído</strong>
         <span class="mudo pequeno">Está tudo certo? Confirme ou conte o que aconteceu até ${quando(c.liberarEm)}. Sem resposta, o pagamento dela é liberado.</span>
+        <a class="link-forte pequeno" href="#/conversa/${c.id}">Mensagens${naoLidas[c.id] ? ` (${naoLidas[c.id]} nova${naoLidas[c.id] > 1 ? 's' : ''})` : ''}</a>
         ${e.contestar === c.id ? html`
           <form class="pilha-curta" data-contestar="${c.id}">
             <label>O que aconteceu<select name="tipo">${MOTIVOS_CONTESTACAO.map((t) => html`<option value="${t}">${TIPOS_OCORRENCIA[t]}</option>`)}</select></label>
@@ -85,6 +87,7 @@ export async function telaMinhas(ctx) {
         ${proximo.status === 'aceito' && chaveDia(proximo.inicio) === chaveDia(ctx.agora()) ? html`
           <button type="button" class="btn claro-btn" data-falta="${proximo.id}">A profissional não veio</button>
           <span class="mini claro">Disponível 1 hora depois do horário marcado. Você recebe tudo de volta.</span>` : ''}
+        <a class="btn claro-btn" href="#/conversa/${proximo.id}">Mensagens com ${proximo.nome.split(' ')[0]}${naoLidas[proximo.id] ? ` (${naoLidas[proximo.id]} nova${naoLidas[proximo.id] > 1 ? 's' : ''})` : ''}</a>
         <a class="link-claro centro-texto" href="#/ajuda?de=cliente&amp;atendimento=${proximo.id}">Falar com o suporte</a>
       </section>` : ''}
     ${e.ok ? html`<p class="ok" role="status">${e.ok}</p>` : ''}${erro(e.erro)}

@@ -63,7 +63,7 @@ test('postgres: agenda, preços, cadastro aprovado e ocorrência com reembolso',
   const r = await casos.resolverOcorrencia({ ocorrenciaId: 'o1', resolucao: 'Ouvidas as duas partes; reembolso aprovado.', reembolso: reais(150) });
   assert.equal(r.status, 'resolvida');
   const ind = await casos.indicadoresDoPiloto();
-  assert.equal(ind.indicadores.length, 6);
+  assert.equal(ind.indicadores.length, 9);
 });
 
 test('postgres: o banco recusa valores incoerentes mesmo vindos do servidor', { skip: pular }, async () => {
@@ -300,11 +300,30 @@ test('postgres: pedido LGPD gravado e respondido pela operação; recibo e extra
   assert.equal(r.resultado.respondidaPor, 'op@x.com');
   const [linha] = await executorPsql(BANCO).consultar('select status, respondida_por from diacerto.solicitacoes_titular where id = $1', [s.resultado.id]);
   assert.deepEqual([linha.status, linha.respondida_por], ['atendida', 'op@x.com']);
-  const dados = (await corpo(await pedir('/casos/meusDadosCompletos', { token: 'ana@x.com', args: [{}] }))).resultado;
+  const rd = await corpo(await pedir('/casos/meusDadosCompletos', { token: 'ana@x.com', args: [{}] }));
+  assert.equal(rd.status, 200, JSON.stringify(rd));
+  const dados = rd.resultado;
   assert.equal(dados.titular.email, 'ana@x.com');
   const [rec] = (await corpo(await pedir('/casos/meusRecibos', { token: 'ana@x.com', args: [] }))).resultado;
   const recibo = (await corpo(await pedir('/casos/reciboDoAtendimento', { token: 'ana@x.com', args: [{ atendimentoId: rec.id }] }))).resultado;
   assert.ok(recibo.total > 0);
   const ext = (await corpo(await pedir('/casos/extratoDeRepasses', { token: 'marlene@x.com', args: [{ mes: '2026-11', diaristaId: 'd2' }] }))).resultado;
   assert.ok(ext.itens.length > 0);
+});
+
+test('postgres: mensagens gravadas, lidas e restritas às partes; orçamento do piloto fora do público', { skip: pular }, async () => {
+  const [a] = await executorPsql(BANCO).consultar("select id from diacerto.atendimentos where cliente_id = 'c1' and diarista_id = 'd1' order by data desc limit 1");
+  const env = await corpo(await pedir('/casos/enviarMensagem', { token: 'ana@x.com', args: [{ atendimentoId: a.id, texto: 'Pode ligar no 61 99999-0000', pessoa: { tipo: 'cliente', id: 'c2' } }] }));
+  assert.equal(env.status, 200, JSON.stringify(env));
+  assert.equal(env.resultado.contatoOculto, true);
+  const nl = (await corpo(await pedir('/casos/mensagensNaoLidas', { token: 'marlene@x.com', args: [] }))).resultado;
+  assert.equal(nl[a.id], 1);
+  const conv = (await corpo(await pedir('/casos/mensagensDoAtendimento', { token: 'marlene@x.com', args: [{ atendimentoId: a.id }] }))).resultado;
+  assert.equal(conv.mensagens.length, 1);
+  const [linha] = await executorPsql(BANCO).consultar('select autor_id, contato_oculto, lida_em from diacerto.mensagens where atendimento_id = $1', [a.id]);
+  assert.deepEqual([linha.autor_id, linha.contato_oculto, Boolean(linha.lida_em)], ['c1', true, true]);
+  const pub = (await corpo(await pedir('/casos/parametrosVigentes', { args: [] }))).resultado;
+  assert.equal('piloto' in pub.valores, false);
+  const ind = (await corpo(await pedir('/casos/indicadoresDoPiloto', { token: 'op@x.com', args: [] }))).resultado;
+  assert.ok(ind.indicadores.some((i) => i.id === 'perda'));
 });
