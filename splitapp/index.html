@@ -37,7 +37,7 @@ header.top{position:sticky;top:0;z-index:10;background:var(--bg);border-bottom:1
 .topnav a{padding:8px 12px;border-radius:999px}
 .topnav a[aria-current=page]{background:var(--brand2);color:var(--ink)}
 main{max-width:820px;margin:0 auto;padding:12px 16px 120px}
-.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:10;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding-bottom:env(safe-area-inset-bottom)}
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:10;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);padding-bottom:env(safe-area-inset-bottom)}
 .tabbar a{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;padding:8px 0 10px}
 .tabbar a svg{width:22px;height:22px}
 .tabbar a[aria-current=page]{color:var(--brand)}
@@ -102,6 +102,15 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 .excl{opacity:.55}
 .tag{display:inline-block;font-size:12px;font-weight:700;padding:1px 8px;border-radius:999px;background:var(--brand2);color:var(--ink);margin-left:4px;vertical-align:1px}
 details summary{cursor:pointer;font-weight:600;color:var(--mute);font-size:14px;margin:10px 0}
+.tab{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.tab th,.tab td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right;vertical-align:top}
+.tab th:first-child,.tab td:first-child{text-align:left}
+.tab th{font-size:12px;color:var(--mute);font-weight:700;text-transform:uppercase;letter-spacing:.03em}
+.tab tfoot td{font-weight:800;border-bottom:0}
+@media(max-width:480px){.tab{font-size:12.5px}.tab th,.tab td{padding:6px 4px}.tab th{font-size:10.5px;letter-spacing:0}.tab .small{font-size:11px}}
+.rolar{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:14px;margin:8px 0}
+.rel h2{margin-top:26px}
+@media print{header.top,.tabbar,.fab,#relForm,.semimp{display:none!important}main{padding:0;max-width:none}body{background:#fff;color:#000}.rolar,.card,.kpi{border-color:#bbb;break-inside:avoid}}
 pre.ocr{white-space:pre-wrap;font-size:12px;max-height:160px;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px}
 </style>
 </head>
@@ -116,7 +125,7 @@ pre.ocr{white-space:pre-wrap;font-size:12px;max-height:160px;overflow:auto;backg
 <div id="app" hidden>
   <header class="top"><div class="topin">
     <a class="marca" href="#/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0f6b5c"/><path d="M9 22 23 10M10 11h5M17 21h6" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>SplitApp</a>
-    <nav class="topnav" aria-label="Seções"><a href="#/" data-r="inicio">Início</a><a href="#/grupos" data-r="grupos">Grupos</a><a href="#/amigos" data-r="amigos">Pessoas</a><a href="#/atividade" data-r="atividade">Atividade</a></nav>
+    <nav class="topnav" aria-label="Seções"><a href="#/" data-r="inicio">Início</a><a href="#/grupos" data-r="grupos">Grupos</a><a href="#/amigos" data-r="amigos">Pessoas</a><a href="#/relatorio" data-r="relatorio">Relatório</a><a href="#/atividade" data-r="atividade">Atividade</a></nav>
     <span class="sp"></span>
     <span id="salvo" role="status"></span>
     <button class="btn alt sm" id="sair" title="Sair">Sair</button>
@@ -127,6 +136,7 @@ pre.ocr{white-space:pre-wrap;font-size:12px;max-height:160px;overflow:auto;backg
     <a href="#/" data-r="inicio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 12 4l9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Início</a>
     <a href="#/grupos" data-r="grupos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><circle cx="17" cy="9" r="2.6"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M15 14.5c3 0 6 1.8 6 5"/></svg>Grupos</a>
     <a href="#/amigos" data-r="amigos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg>Pessoas</a>
+    <a href="#/relatorio" data-r="relatorio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M9 13h6M9 17h6M9 9h3"/></svg>Relatório</a>
     <a href="#/atividade" data-r="atividade"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>Atividade</a>
   </nav>
 </div>
@@ -369,14 +379,15 @@ function textoSaldo(o,curto){const ms=moedasDe(o);if(!ms.length)return'<span cla
 
 /* ------------------------------ rotas ------------------------------ */
 function rota(){const h=location.hash.replace(/^#\/?/,'').split('/');
-  if(h[0]==='g'&&h[1])return{v:'grupo',id:h[1],aba:h[2]||'despesas'};if(h[0]==='a'&&h[1])return{v:'amigo',id:h[1]};
+  if(h[0]==='g'&&h[1])return{v:'grupo',id:h[1],aba:h[2]||'despesas'};
+  if(h[0]==='relatorio')return{v:'relatorio',g:h[1]==='g'?h[2]:null};if(h[0]==='a'&&h[1])return{v:'amigo',id:h[1]};
   return{v:['grupos','amigos','atividade'].includes(h[0])?h[0]:'inicio'}}
 function render(){
   const r=rota(),C=calc();
   const sec=r.v==='grupo'?'grupos':r.v==='amigo'?'amigos':r.v;
   document.querySelectorAll('[data-r]').forEach(a=>{if(a.dataset.r===sec)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
   if(r.v==='inicio')vInicio(C);else if(r.v==='grupos')vGrupos(C);else if(r.v==='grupo')vGrupo(C,r.id,r.aba);
-  else if(r.v==='amigos')vAmigos(C);else if(r.v==='amigo')vAmigo(C,r.id);else vAtividade();
+  else if(r.v==='amigos')vAmigos(C);else if(r.v==='amigo')vAmigo(C,r.id);else if(r.v==='relatorio')vRelatorio(r.g);else vAtividade();
 }
 
 /* ------------------------------ telas ------------------------------ */
@@ -435,7 +446,7 @@ function vGrupo(C,gid,aba){
       return(meus.length?'<div class="small" style="margin-top:6px">'+meus.map(x=>'<div class="n">'+esc(nome(x.de))+' deve '+fmt(x.valor,x.moeda)+' a '+esc(nomeObj(x.para))+'</div>').join('')+'</div>':'')+
       (outros?'<div class="small mute" style="margin-top:6px">+ '+outros+' saldo'+(outros>1?'s':'')+' entre as outras pessoas. <a href="#/g/'+gid+'/saldos">Ver todos</a></div>':'')})()+'</div>';
   const multi=new Set();for(const p in st.liq)for(const m in st.liq[p])if(st.liq[p][m])multi.add(m);
-  h+='<div class="acoes"><button class="btn" data-a="novaDesp" data-g="'+gid+'">Adicionar despesa</button><button class="btn alt" data-a="acertar" data-g="'+gid+'">Acertar</button>'+(multi.size>1||[...multi].some(m=>m!==g.moeda)?'<button class="btn alt" data-a="converterGrupo" data-g="'+gid+'">Converter saldos</button>':'')+'<button class="btn alt" data-a="importarSw" data-g="'+gid+'">Importar do Splitwise</button></div>';
+  h+='<div class="acoes"><button class="btn" data-a="novaDesp" data-g="'+gid+'">Adicionar despesa</button><button class="btn alt" data-a="acertar" data-g="'+gid+'">Acertar</button>'+(multi.size>1||[...multi].some(m=>m!==g.moeda)?'<button class="btn alt" data-a="converterGrupo" data-g="'+gid+'">Converter saldos</button>':'')+'<button class="btn alt" data-a="importarSw" data-g="'+gid+'">Importar do Splitwise</button><a class="btn alt" href="#/relatorio/g/'+gid+'" style="text-decoration:none">Relatório</a></div>';
   h+='<div class="seg" role="tablist">'+[['despesas','Lançamentos'],['saldos','Saldos'],['resumo','Resumo'],['config','Configurar']].map(([k,t])=>'<button aria-pressed="'+(aba===k)+'" data-a="aba" data-g="'+gid+'" data-aba="'+k+'">'+t+'</button>').join('')+'</div>';
   const regs=D.regs.filter(r=>r.grupo===gid);
   if(aba==='despesas'){const vis=regs.filter(r=>!r.excluido),ex=regs.filter(r=>r.excluido);h+=listaRegs(vis);if(ex.length)h+='<details><summary>Excluídos ('+ex.length+')</summary>'+listaRegs(ex)+'</details>'}
@@ -514,8 +525,8 @@ function formGrupo(){
 // widget reutilizável; obter() devolve {de, para, valor}
 function convHTML(px){return'<div class="conv" id="'+px+'Box" hidden><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b style="flex:1" id="'+px+'Tit">Conversão</b>'+
   '<label class="opc" style="margin:0"><input type="checkbox" id="'+px+'On" checked> converter</label></div><div id="'+px+'Corpo">'+
-  '<div class="acoes" style="margin:8px 0"><label class="btn sm" style="margin:0" for="'+px+'Arq">Ler print da conversão</label><input type="file" id="'+px+'Arq" accept="image/*" hidden><button type="button" class="btn sm alt" id="'+px+'Ref">Cotação de referência</button></div>'+
-  '<p class="small mute" id="'+px+'Dica" style="margin:0">Envie o print do Wise (ou do banco ou do cartão) com os valores convertidos. No computador, também dá para colar o print com Ctrl+V.</p>'+
+  '<div class="acoes" style="margin:8px 0"><button type="button" class="btn sm" id="'+px+'Wise">Cotação Wise agora</button><label class="btn sm alt" style="margin:0" for="'+px+'Arq">Ler print</label><input type="file" id="'+px+'Arq" accept="image/*" hidden><button type="button" class="btn sm alt" id="'+px+'Ref">Referência</button></div>'+
+  '<p class="small mute" id="'+px+'Dica" style="margin:0">Use a cotação do Wise em tempo real ou envie o print da conversão (Wise, banco ou cartão). No computador, também dá para colar o print com Ctrl+V.</p><div id="'+px+'WiseRes"></div>'+
   '<div class="print" id="'+px+'Print"></div>'+
   '<div class="l2"><div><label for="'+px+'Taxa" id="'+px+'TaxaL">Taxa</label><input id="'+px+'Taxa" inputmode="decimal" autocomplete="off"></div><div><label for="'+px+'Tot" id="'+px+'TotL">Valor convertido</label><input id="'+px+'Tot" inputmode="decimal" autocomplete="off"></div></div>'+
   '<p class="small mute" id="'+px+'Origem" style="margin:6px 0 0"></p></div></div>'}
@@ -529,7 +540,7 @@ function convWidget(px,obter){
   on.onchange=atual;
   taxa.oninput=()=>{W.totalFixo=null;W.origem='manual';W.detalhe='';$('#'+px+'Origem').textContent='';atual()};
   tot.oninput=()=>{const o=obter(),v=lerCentavos(tot.value);if(isFinite(v)&&o.valor>0){W.totalFixo=v;taxa.value=fmtTaxa(v/o.valor);W.origem=W.origem==='print'?'print':'manual'}};
-  async function lerArquivo(f){if(!f)return;const o=obter();const pr=$('#'+px+'Print');
+  async function lerArquivo(f){if(!f)return;W.arquivo=f;const o=obter();const pr=$('#'+px+'Print');
     const url=URL.createObjectURL(f);pr.innerHTML='<img alt="Print enviado" src="'+url+'"><p class="small" role="status">Lendo o print… (na primeira vez, o leitor leva alguns segundos para carregar)</p>';
     try{const texto=await ocr(f);mostrarAnalise(texto,url)}catch(e){pr.innerHTML='<img alt="Print enviado" src="'+url+'"><p class="erro">Não consegui ler o print. Digite a taxa ou o valor convertido.</p>'}}
   function mostrarAnalise(texto,url){const o=obter();const a=analisarPrint(texto,o.de,o.para);const pr=$('#'+px+'Print');
@@ -549,6 +560,20 @@ function convWidget(px,obter){
   $('#'+px+'Ref').onclick=async()=>{const o=obter();const b=$('#'+px+'Ref');b.disabled=true;b.textContent='Buscando…';
     try{const t=await cotacao(o.de,o.para);taxa.value=fmtTaxa(+t.taxa.toFixed(6));W.totalFixo=null;W.origem='referência';W.detalhe=t.fonte;$('#'+px+'Origem').textContent='Origem: cotação de referência ('+t.fonte+'), sem tarifas.';atual()}
     catch(e){$('#'+px+'Origem').textContent='Não consegui buscar a cotação agora.'}b.disabled=false;b.textContent='Cotação de referência'};
+  // Wise em tempo real: com valor, cota a compra da moeda (custo com tarifa); sem valor, só o câmbio comercial
+  $('#'+px+'Wise').onclick=async()=>{const o=obter(),b=$('#'+px+'Wise'),res=$('#'+px+'WiseRes');b.disabled=true;b.textContent='Consultando o Wise…';res.innerHTML='';
+    try{const V=o.valor>0?o.valor:null;
+      const [q]=await wiseCotar([V?{de:o.para,para:o.de,valor:V/100,lado:'destino'}:{de:o.de,para:o.para}]);
+      if(!q||!q.ok)throw new Error(q&&q.erro||'sem cotação');
+      const com=V?1/q.taxa:q.taxa,hora=new Date(q.criado).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'});
+      const ops=[];
+      if(V&&q.valor_origem)ops.push({tot:Math.round(q.valor_origem*100),taxa:q.valor_origem*100/V,rot:'Compra pelo Wise, já com a tarifa: '+fmt(Math.round(q.valor_origem*100),o.para)+' por '+fmt(V,o.de)+(q.tarifa!=null?' (tarifa '+fmt(Math.round(q.tarifa*100),o.para)+')':'')});
+      ops.push({tot:null,taxa:com,rot:'Câmbio comercial do Wise: 1 '+o.de+' = '+fmtTaxa(+com.toFixed(6))+' '+o.para});
+      res.innerHTML='<div role="radiogroup" aria-label="Cotação do Wise">'+ops.map((op,i)=>'<label class="opc"><input type="radio" name="'+px+'WOp" value="'+i+'"'+(i===0?' checked':'')+'><span>'+esc(op.rot)+'</span></label>').join('')+'</div><p class="small mute" style="margin:0">Cotação do Wise de '+hora+'.</p>';
+      const usar=i=>{const op=ops[i];taxa.value=fmtTaxa(+op.taxa.toFixed(6));W.totalFixo=op.tot;if(op.tot!=null)tot.value=paraCampo(op.tot);W.origem='Wise';W.detalhe=op.rot+' · '+hora;$('#'+px+'Origem').textContent='Origem: Wise. '+W.detalhe;atual()};
+      res.querySelectorAll('input[type=radio]').forEach(r=>r.onchange=()=>usar(+r.value));usar(0)}
+    catch(e){res.innerHTML='<p class="aviso">Não consegui a cotação do Wise agora ('+esc(e.message||'erro')+'). Tente de novo ou use a Referência.</p>'}
+    b.disabled=false;b.textContent='Cotação Wise agora'};
   W.atual=atual;
   W.carregar=c=>{if(!c){on.checked=true;return}on.checked=true;taxa.value=fmtTaxa(c.taxa);W.origem=c.origem||'manual';W.detalhe=c.detalhe||'';W.totalFixo=c.total!=null?c.total:null;if(c.total!=null)tot.value=paraCampo(c.total);$('#'+px+'Origem').textContent=c.origem?'Origem: '+c.origem+(c.detalhe?'. '+c.detalhe:''):''};
   W.ler=()=>{const o=atual();if(box.hidden||!on.checked)return{conv:null};const t=lerNumero(taxa.value,true);
@@ -571,6 +596,21 @@ async function prepararImagem(f){
 let _wk=null;
 async function ocr(f){if(window.__OCR_TESTE)return window.__OCR_TESTE(f);const T=await carregarTesseract();const partes=await prepararImagem(f);
   _wk=_wk||T.createWorker('por+eng');const w=await _wk;let txt='';for(const c of partes){const r=await w.recognize(c);txt+=r.data.text+'\n'}return txt}
+const CAMBIO_URL='https://kovags.com/api/cambio/wise.php';
+// cotações do Wise pelo kovags.com (o Wise não aceita chamadas diretas do navegador); até 40 por chamada
+async function wiseCotar(pedidos){if(window.__WISE_TESTE)return window.__WISE_TESTE(pedidos);const out=[];
+  for(let i=0;i<pedidos.length;i+=40){const r=await fetch(CAMBIO_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pedidos:pedidos.slice(i,i+40)})});
+    const j=await r.json().catch(()=>null);if(!j||!j.ok)throw new Error(j&&j.mensagem||'o serviço de cotação não respondeu');out.push(...j.cotacoes)}
+  return out}
+// imagens: comprimidas em JPEG (até 1080 px de largura) e guardadas no banco, fora do registro principal
+async function comprimir(f){const bmp=await createImageBitmap(f);const e=Math.min(1,1080/bmp.width);const w=Math.round(bmp.width*e),h=Math.round(bmp.height*e);
+  const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(bmp,0,0,w,h);
+  let q=.8,d=c.toDataURL('image/jpeg',q);while(d.length>1500000&&q>.4){q-=.15;d=c.toDataURL('image/jpeg',q)}return{dados:d,largura:w,altura:h}}
+async function guardarImagem(f,tipo){const im=await comprimir(f);return REM.salvarImagem({tipo,nome:(f.name||'print').slice(0,120),mime:'image/jpeg',...im})}
+const _imgs={};async function lerImagem(id){return _imgs[id]=_imgs[id]||REM.lerImagem(id)}
+function verImagem(id,voltar){abrir('Print','<p class="small mute" id="imgSt">Carregando…</p><div id="imgBox"></div>',(voltar?'<button class="btn alt" id="imgVolta">Voltar</button>':'')+'<button class="btn" data-a="fechar">Fechar</button>');
+  if(voltar)$('#imgVolta').onclick=voltar;
+  lerImagem(id).then(d=>{$('#imgSt').remove();$('#imgBox').innerHTML='<img alt="Print guardado" src="'+d+'" style="width:100%;border-radius:8px;border:1px solid var(--line)">'}).catch(()=>{$('#imgSt').textContent='Não consegui carregar o print.'})}
 async function cotacao(de,para){
   try{const r=await fetch('https://api.frankfurter.dev/v1/latest?base='+de+'&symbols='+para);const j=await r.json();if(j.rates&&j.rates[para])return{taxa:j.rates[para],fonte:'BCE, '+dataBR(j.date)}}catch(e){}
   const r=await fetch('https://open.er-api.com/v6/latest/'+de);const j=await r.json();if(j.rates&&j.rates[para])return{taxa:j.rates[para],fonte:'ExchangeRate-API'};throw new Error('sem cotação')}
@@ -655,7 +695,8 @@ function formDespesa(r,gidIni,pidIni){
     const rep=$('#dRep').value,data=$('#dData').value||hoje();
     const reg=ed?r:{id:uid(),tipo:'desp',criado:Date.now(),coments:[]};
     Object.assign(reg,{grupo:f.grupo,desc,valor:t,moeda:moeda.value,data,cat:$('#dCat').value,pag,part:p.partes,div:{modo:f.modo,e:div.e},nota:$('#dNota').value.trim(),alterado:Date.now()});
-    if(cv.conv)reg.conv=cv.conv;else delete reg.conv;
+    if(cv.conv){const img=reg.conv&&reg.conv.img;reg.conv=cv.conv;if(img&&!W.arquivo)reg.conv.img=img}else delete reg.conv;
+    if(reg.conv&&W.arquivo&&W.origem==='print')guardarImagem(W.arquivo,'conversao').then(id=>{reg.conv.img=id;salvar()}).catch(()=>{});
     if(rep){if(reg.rep!==rep||!reg.repProx)reg.repProx=proxData(data,rep);reg.rep=rep}else{delete reg.rep;delete reg.repProx}
     if(!ed)D.regs.push(reg);
     log((ed?'Despesa editada: ':'Despesa adicionada: ')+desc+' ('+fmt(t,reg.moeda)+(reg.conv?' → '+fmt(reg.conv.total,reg.conv.para):'')+')'+(f.grupo?' em '+grupo(f.grupo).nome:''),reg.id);
@@ -690,6 +731,7 @@ function formAcerto(opt){
     const cv=W.ler();if(cv.erro){err.textContent=cv.erro;return}
     const reg={id:uid(),tipo:'pag',grupo:gid,de:sDe.value,para:sPara.value,valor:val,moeda:moeda.value,data:$('#aData').value||hoje(),nota:$('#aNota').value.trim(),criado:Date.now(),coments:[]};
     if(cv.conv)reg.conv=cv.conv;D.regs.push(reg);
+    if(reg.conv&&W.arquivo&&W.origem==='print')guardarImagem(W.arquivo,'conversao').then(id=>{reg.conv.img=id;salvar()}).catch(()=>{});
     log(nome(reg.de)+' pagou '+fmt(val,reg.moeda)+' a '+nomeObj(reg.para)+(gid?' em '+grupo(gid).nome:''),reg.id);salvar();fechar();render()}}
 
 /* ------------------------------ converter saldos do grupo ------------------------------ */
@@ -712,7 +754,7 @@ function formConverterGrupo(gid){
 
 /* ------------------------------ importar prints do Splitwise ------------------------------ */
 function formImportarSw(gidIni){
-  const S={listas:[],arqs:0};
+  const S={listas:[],arqs:0,files:[]};
   const gs=D.grupos.filter(g=>!g.arquivado);
   abrir('Importar do Splitwise',
     '<p>Envie os prints da tela <b>Saldos</b> do grupo no Splitwise (no app: grupo › Saldos). Pode ser print com rolagem. Para pegar todas as dívidas entre as pessoas, envie a tela de cada participante; as dívidas repetidas entre os prints são juntadas.</p>'+
@@ -724,7 +766,7 @@ function formImportarSw(gidIni){
   const selG=$('#iGrupo');const novo=()=>{$('#iNovo').hidden=!!selG.value};selG.onchange=()=>{novo();revisar()};novo();
   $('#iArq').onchange=async e=>{const fs=[...e.target.files];e.target.value='';if(!fs.length)return;
     for(let i=0;i<fs.length;i++){$('#iStatus').textContent='Lendo print '+(i+1)+' de '+fs.length+'… (o primeiro demora um pouco mais)';
-      try{const t=await ocr(fs[i]);const l=lerSplitwise(t);S.listas.push(l);S.arqs++;if(!l.length)$('#iErro').textContent='Não achei dívidas em um dos prints. Confira se é a tela Saldos.'}
+      try{const t=await ocr(fs[i]);const l=lerSplitwise(t);S.listas.push(l);S.files.push(fs[i]);S.arqs++;if(!l.length)$('#iErro').textContent='Não achei dívidas em um dos prints. Confira se é a tela Saldos.'}
       catch(err){$('#iErro').textContent='Não consegui ler um dos prints.'}}
     $('#iStatus').textContent=S.arqs+' print'+(S.arqs>1?'s':'')+' lido'+(S.arqs>1?'s':'')+'. Pode adicionar mais.';revisar()};
   function revisar(){
@@ -768,15 +810,112 @@ function formImportarSw(gidIni){
     const lote=uid(),agora=Date.now(),data=hoje();let n=0;
     J.itens.forEach((x,i)=>{if(!marc.has(i))return;const de=ids[x.de],para=ids[x.para];if(!de||!para||de===para)return;
       D.regs.push({id:uid(),tipo:'saldo',grupo:gid,de,para,valor:x.valor,moeda:x.moeda,data,origem:'Splitwise',lote,criado:agora+n,coments:[]});n++});
-    log(n+' saldos importados do Splitwise em '+grupo(gid).nome);salvar();fechar();location.hash='#/g/'+gid+'/saldos';render()};
+    D.lotes=D.lotes||{};D.lotes[lote]={origem:'Splitwise',grupo:gid,criado:agora,imgs:[]};
+    log(n+' saldos importados do Splitwise em '+grupo(gid).nome);salvar();
+    (async()=>{const st=$('#salvo');for(const f of S.files){try{st.textContent='guardando prints…';D.lotes[lote].imgs.push(await guardarImagem(f,'splitwise'))}catch(e){}}salvar()})();fechar();location.hash='#/g/'+gid+'/saldos';render()};
 }
 function verLote(lote){
   const rs=D.regs.filter(r=>r.lote===lote);if(!rs.length)return;const g=rs[0].grupo?grupo(rs[0].grupo):null,exc=rs.every(r=>r.excluido);
   abrir('Saldos importados',(exc?'<p class="aviso">Esta importação foi excluída e não conta nos saldos.</p>':'')+'<p class="small mute">'+rs.length+' saldos importados'+(rs[0].origem?' do '+esc(rs[0].origem):'')+' em '+dataBR(rs[0].data)+(g?' · '+esc(g.nome):'')+'</p><div class="lista">'+
     rs.map(r=>'<div class="item"><span class="t"><b style="font-weight:500">'+esc(nome(r.de))+' devia a '+esc(nomeObj(r.para))+'</b></span><span class="v"><b class="n">'+fmt(r.valor,r.moeda)+'</b></span></div>').join('')+'</div>',
     exc?'<button class="btn" id="lRest">Restaurar</button>':'<button class="btn del" id="lDel">Excluir importação</button><span class="sp"></span><button class="btn alt" data-a="fechar">Fechar</button>');
+  const L=D.lotes&&D.lotes[lote];
+  if(L&&L.imgs&&L.imgs.length){const box=document.createElement('div');box.innerHTML='<h3>Prints usados ('+L.imgs.length+')</h3><div class="chips" id="lImgs">'+L.imgs.map((id,i)=>'<button class="chip" data-img="'+id+'">Print '+(i+1)+'</button>').join('')+'</div>';
+    $('.db').prepend(box);box.querySelectorAll('[data-img]').forEach(b=>b.onclick=()=>verImagem(b.dataset.img,()=>verLote(lote)))}
   if($('#lDel'))$('#lDel').onclick=()=>{if(!confirm('Excluir os '+rs.length+' saldos desta importação? Dá para restaurar depois.'))return;rs.forEach(r=>r.excluido=true);log('Importação do Splitwise excluída ('+rs.length+' saldos)');salvar();fechar();render()};
   if($('#lRest'))$('#lRest').onclick=()=>{rs.forEach(r=>delete r.excluido);log('Importação do Splitwise restaurada ('+rs.length+' saldos)');salvar();fechar();render()}}
+
+/* ------------------------------ relatório consolidado ------------------------------ */
+let REL={escopo:null,pessoa:'todos',moeda:null,tarifa:true};
+function vRelatorio(gIni){
+  if(gIni&&grupo(gIni))REL.escopo=gIni;if(!REL.escopo)REL.escopo='todos';if(!REL.moeda)REL.moeda=D.cfg.moeda||'BRL';
+  const pessoasDo=e=>e==='todos'?[EU,...D.pessoas.map(p=>p.id)]:(grupo(e)?grupo(e).membros:[EU]);
+  let h='<h1>Relatório</h1><p class="mute small">Saldos de cada pessoa em cada moeda, convertidos para uma moeda só pela cotação do Wise em tempo real.</p>'+
+    '<div class="card" id="relForm"><div class="l2"><div><label for="rEsc">Grupo</label><select id="rEsc"><option value="todos">Todos os grupos</option>'+D.grupos.map(g=>'<option value="'+g.id+'"'+(g.id===REL.escopo?' selected':'')+'>'+esc(g.nome)+'</option>').join('')+'</select></div>'+
+    '<div><label for="rPes">Pessoa</label><select id="rPes"></select></div></div>'+
+    '<div class="l2"><div><label for="rMoe">Consolidar em</label><select id="rMoe">'+opcoesMoeda(REL.moeda,moedasUsadas())+'</select></div><div style="display:flex;align-items:flex-end"><label class="opc" style="margin:0 0 10px"><input type="checkbox" id="rTar"'+(REL.tarifa?' checked':'')+'> <span>Incluir a tarifa do Wise</span></label></div></div>'+
+    '<div class="acoes"><button class="btn" id="rGerar">Gerar relatório</button></div></div><div id="relRes" class="rel"></div>';
+  const salvos=(D.relatorios||[]);
+  if(salvos.length)h+='<div class="semimp"><h2>Relatórios guardados</h2><div class="lista">'+salvos.map((x,i)=>'<button class="item" data-rel="'+i+'"><span class="t"><b>'+esc(x.titulo)+'</b><small>'+new Date(x.em).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})+'</small></span></button>').join('')+'</div></div>';
+  main.innerHTML=h;
+  if(REL.escopo!=='todos')$('#rEsc').value=REL.escopo;
+  const pes=()=>{const ids=pessoasDo($('#rEsc').value);if(REL.pessoa!=='todos'&&!ids.includes(REL.pessoa))REL.pessoa='todos';
+    $('#rPes').innerHTML='<option value="todos">Todas (consolidado de cada uma)</option>'+ids.map(id=>'<option value="'+id+'"'+(id===REL.pessoa?' selected':'')+'>'+esc(nome(id))+'</option>').join('')};
+  pes();$('#rEsc').onchange=()=>{REL.escopo=$('#rEsc').value;pes()};
+  $('#rPes').onchange=()=>REL.pessoa=$('#rPes').value;$('#rMoe').onchange=()=>REL.moeda=$('#rMoe').value;$('#rTar').onchange=()=>REL.tarifa=$('#rTar').checked;
+  $('#rGerar').onclick=gerarRelatorio;
+  main.querySelectorAll('[data-rel]').forEach(b=>b.onclick=()=>{const x=(D.relatorios||[])[+b.dataset.rel];if(x){$('#relRes').innerHTML=htmlRelatorio(x,true);ligarRelatorio(x,+b.dataset.rel);$('#relRes').scrollIntoView()}})}
+async function gerarRelatorio(){
+  const b=$('#rGerar'),out=$('#relRes'),T=REL.moeda,esc0=REL.escopo,C=calc();
+  b.disabled=true;b.textContent='Consultando o Wise…';out.innerHTML='';
+  try{
+    const ctxs=esc0==='todos'?Object.entries(C.ctx):[[esc0,C.ctx[esc0]]];
+    const liq={},rel=[];
+    for(const[cid,st]of ctxs){for(const p in st.liq)for(const m in st.liq[p]){if(!st.liq[p][m])continue;liq[p]=liq[p]||{};liq[p][m]=(liq[p][m]||0)+st.liq[p][m]}
+      for(const x of st.rel)rel.push({...x,ctx:cid})}
+    let pessoas=REL.pessoa==='todos'?Object.keys(liq).filter(p=>moedasDe(liq[p]).length):[REL.pessoa];
+    pessoas.sort((a,b)=>a===EU?-1:b===EU?1:nome(a).localeCompare(nome(b),'pt-BR'));
+    const moedas=[...new Set(pessoas.flatMap(p=>moedasDe(liq[p]||{})))].filter(m=>m!==T);
+    // base: câmbio comercial do Wise para cada moeda; se o Wise não cotar, referência pública
+    const base={};
+    if(moedas.length){let qs=[];try{qs=await wiseCotar(moedas.map(m=>({de:m,para:T})))}catch(e){qs=[]}
+      for(const[i,m]of moedas.entries()){const q=qs[i];
+        if(q&&q.ok)base[m]={taxa:q.taxa,fonte:'Wise',hora:q.criado};
+        else{try{const r=await cotacao(m,T);base[m]={taxa:r.taxa,fonte:'Referência ('+r.fonte+')',hora:new Date().toISOString(),aviso:q&&q.erro}}catch(e){base[m]={taxa:null,fonte:'sem cotação',aviso:q&&q.erro}}}}}
+    // com tarifa: quanto custa comprar a moeda (dívidas) ou quanto rende vender (créditos), pelo Wise
+    const linhas=[];for(const p of pessoas)for(const m of moedasDe(liq[p]||{}))linhas.push({p,moeda:m,saldo:liq[p][m]});
+    if(REL.tarifa){const ped=[],idx=[];
+      linhas.forEach((l,i)=>{if(l.moeda===T||!base[l.moeda]||base[l.moeda].fonte!=='Wise')return;
+        ped.push(l.saldo>0?{de:l.moeda,para:T,valor:l.saldo/100,lado:'origem'}:{de:T,para:l.moeda,valor:-l.saldo/100,lado:'destino'});idx.push(i)});
+      if(ped.length){let qs=[];try{qs=await wiseCotar(ped)}catch(e){}
+        qs.forEach((q,k)=>{const l=linhas[idx[k]];if(!q||!q.ok)return;
+          l.tarifa=l.saldo>0?Math.round(q.valor_destino*100):-Math.round(q.valor_origem*100);l.taxaTar=Math.abs(l.tarifa/l.saldo);l.fee=q.tarifa}) }}
+    for(const l of linhas){if(l.moeda===T){l.taxa=1;l.conv=l.saldo;l.fonte='mesma moeda';if(REL.tarifa)l.tarifa=l.saldo;continue}
+      const b0=base[l.moeda];l.taxa=b0.taxa;l.fonte=b0.fonte;l.hora=b0.hora;l.conv=b0.taxa?Math.round(l.saldo*b0.taxa):null}
+    const det={};if(pessoas.length===1){const p=pessoas[0];for(const x of rel){let o=null,v=0;if(x.de===p){o=x.para;v=-x.valor}else if(x.para===p){o=x.de;v=x.valor}if(!o)continue;
+      det[o]=det[o]||{};det[o][x.moeda]=(det[o][x.moeda]||0)+v}}
+    const R={titulo:(REL.pessoa==='todos'?'Todos':nome(REL.pessoa))+' · '+(esc0==='todos'?'todos os grupos':grupo(esc0).nome)+' · em '+T,em:Date.now(),
+      escopo:esc0==='todos'?'Todos os grupos':grupo(esc0).nome,moeda:T,tarifa:REL.tarifa,
+      pessoas:pessoas.map(p=>({id:p,nome:nome(p)})),linhas:linhas.map(l=>({...l,nome:nome(l.p)})),base,
+      detalhe:Object.entries(det).map(([o,ms])=>({nome:nome(o),ms})).filter(x=>moedasDe(x.ms).length)};
+    out.innerHTML=htmlRelatorio(R,false);ligarRelatorio(R,null);
+  }catch(e){out.innerHTML='<p class="aviso">Não consegui gerar o relatório: '+esc(e.message||'erro')+'</p>'}
+  b.disabled=false;b.textContent='Gerar relatório'}
+function htmlRelatorio(R,guardado){
+  const T=R.moeda,hora=t=>t?new Date(t).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}):'';
+  // totais: somam o que tem cotação; "com tarifa" usa o comercial onde o Wise não deu a tarifa. Moedas sem cotação ficam de fora, com aviso.
+  const tot=id=>{const ls=R.linhas.filter(l=>l.p===id),ok=ls.filter(l=>l.conv!=null);
+    return{c:ok.reduce((a,l)=>a+l.conv,0),t:R.tarifa?ok.reduce((a,l)=>a+(l.tarifa!=null?l.tarifa:l.conv),0):null,fora:ls.filter(l=>l.conv==null).map(l=>l.moeda)}};
+  const nota=t=>t.fora.length?'<br><span class="small neg">sem '+t.fora.join(', ')+' (sem cotação)</span>':'';
+  const cls=v=>v>0?'pos':v<0?'neg':'';const sinal=(v,m)=>v==null?'–':'<span class="'+cls(v)+'">'+(v<0?'−':'')+fmt(Math.abs(v),m)+'</span>';
+  const num=v=>v==null?'–':'<span class="'+cls(v)+'">'+(v<0?'−':'')+(Math.abs(v)/100).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+'</span>';
+  let h='<div class="card"><b style="font-size:18px">'+esc(R.titulo)+'</b><br><span class="small mute">Gerado em '+hora(R.em)+(guardado?' (guardado)':'')+' · '+esc(R.escopo)+'</span>'+
+    '<p class="small" style="margin:8px 0 0"><b>Base de cálculo:</b> câmbio comercial do Wise no momento da geração (cotação pública em tempo real). '+(R.tarifa?'<b>Com tarifa</b>: quanto custa comprar no Wise a moeda que se deve, ou quanto rende vender no Wise a moeda que se tem a receber, pagando com saldo Wise. ':'')+'Valores positivos: a pessoa recebe; negativos: a pessoa paga.</p></div>';
+  if(!R.linhas.length)return h+'<div class="card mute">Ninguém tem saldo em aberto neste recorte.</div>';
+  const mbase=Object.keys(R.base);
+  if(mbase.length)h+='<h2>Taxas usadas</h2><div class="rolar"><table class="tab"><thead><tr><th>Moeda</th><th>1 unidade em '+T+'</th><th>Fonte</th></tr></thead><tbody>'+
+    mbase.map(m=>{const b=R.base[m];return'<tr><td>'+m+'<br><span class="small mute">'+esc(nomeMoeda(m))+'</span></td><td>'+(b.taxa?fmtTaxa(+b.taxa.toFixed(6)):'–')+'</td><td>'+esc(b.fonte)+(b.hora?'<br><span class="small mute">'+hora(b.hora)+'</span>':'')+(b.aviso?'<br><span class="small neg">'+esc(b.aviso)+'</span>':'')+'</td></tr>'}).join('')+'</tbody></table></div>';
+  if(R.pessoas.length>1){h+='<h2>Consolidado por pessoa</h2><div class="rolar"><table class="tab"><thead><tr><th>Pessoa</th><th>Em '+T+' (comercial)</th>'+(R.tarifa?'<th>Com tarifa Wise</th>':'')+'</tr></thead><tbody>'+
+    R.pessoas.map(p=>{const t=tot(p.id);return'<tr><td>'+esc(p.nome)+'</td><td>'+sinal(t.c,T)+nota(t)+'</td>'+(R.tarifa?'<td>'+sinal(t.t,T)+'</td>':'')+'</tr>'}).join('')+'</tbody></table></div>'}
+  for(const p of R.pessoas){const ls=R.linhas.filter(l=>l.p===p.id),t=tot(p.id);
+    h+='<h2>'+esc(p.nome)+'</h2><div class="kpis"><div class="kpi"><span>Consolidado em '+T+'</span><b class="n '+cls(t.c)+'">'+(t.c==null?'–':(t.c<0?'−':'')+fmt(Math.abs(t.c),T))+'</b><span>'+(t.c>0?'a receber':t.c<0?'a pagar':'')+'</span>'+(t.fora.length?'<span class="neg">sem '+t.fora.join(', ')+' (sem cotação)</span>':'')+'</div>'+
+      (R.tarifa?'<div class="kpi"><span>Com tarifa do Wise</span><b class="n '+cls(t.t)+'">'+(t.t==null?'–':(t.t<0?'−':'')+fmt(Math.abs(t.t),T))+'</b></div>':'')+'</div>';
+    h+='<div class="rolar"><table class="tab"><thead><tr><th>Moeda</th><th>Saldo</th><th>Taxa</th><th>Em '+T+'</th>'+(R.tarifa?'<th>Com tarifa</th>':'')+'</tr></thead><tbody>'+
+      ls.map(l=>'<tr><td>'+l.moeda+'</td><td>'+num(l.saldo)+'</td><td>'+(l.taxa?fmtTaxa(+l.taxa.toFixed(6)):'–')+'<br><span class="small mute">'+esc(l.fonte||'')+'</span></td><td>'+num(l.conv)+'</td>'+(R.tarifa?'<td>'+num(l.tarifa)+(l.taxaTar&&l.moeda!==T?'<br><span class="small mute">ef. '+fmtTaxa(+l.taxaTar.toFixed(4))+'</span>':'')+'</td>':'')+'</tr>').join('')+
+      '</tbody><tfoot><tr><td>Total</td><td></td><td></td><td>'+num(t.c)+'</td>'+(R.tarifa?'<td>'+num(t.t)+'</td>':'')+'</tr></tfoot></table></div>'}
+  if(R.detalhe&&R.detalhe.length){h+='<h2>Com quem</h2><div class="rolar"><table class="tab"><thead><tr><th>Pessoa</th><th>Saldo de '+esc(R.pessoas[0].nome)+'</th></tr></thead><tbody>'+
+    R.detalhe.map(d=>'<tr><td>'+esc(d.nome)+'</td><td>'+moedasDe(d.ms).map(m=>sinal(d.ms[m],m)+' <span class="small mute">'+(d.ms[m]>0?'a receber':'a pagar')+'</span>').join('<br>')+'</td></tr>').join('')+'</tbody></table></div>'}
+  h+='<div class="acoes semimp"><button class="btn" data-ra="imprimir">Imprimir ou salvar PDF</button><button class="btn alt" data-ra="csv">Exportar CSV</button>'+(guardado?'<button class="btn del" data-ra="apagar">Apagar</button>':'<button class="btn alt" data-ra="guardar">Guardar relatório</button>')+'</div>';
+  return h}
+function ligarRelatorio(R,i){
+  $('#relRes').querySelectorAll('[data-ra]').forEach(b=>b.onclick=()=>{const a=b.dataset.ra;
+    if(a==='imprimir')window.print();
+    else if(a==='csv'){const q=x=>'"'+String(x==null?'':x).replace(/"/g,'""')+'"',n=c=>c==null?'':(c/100).toFixed(2).replace('.',',');
+      const ls=[['Pessoa','Moeda','Saldo','Taxa ('+R.moeda+' por unidade)','Fonte da taxa','Hora da cotação','Convertido em '+R.moeda,'Com tarifa Wise em '+R.moeda].map(q).join(';')];
+      for(const l of R.linhas)ls.push([l.nome,l.moeda,n(l.saldo),l.taxa?String(+l.taxa.toFixed(8)).replace('.',','):'',l.fonte,l.hora?new Date(l.hora).toLocaleString('pt-BR'):'',n(l.conv),n(l.tarifa)].map(q).join(';'));
+      const bl=new Blob(['﻿'+ls.join('\r\n')],{type:'text/csv;charset=utf-8'});const a2=document.createElement('a');a2.href=URL.createObjectURL(bl);a2.download='splitapp-relatorio.csv';document.body.append(a2);a2.click();a2.remove()}
+    else if(a==='guardar'){D.relatorios=D.relatorios||[];D.relatorios.unshift(R);if(D.relatorios.length>30)D.relatorios.length=30;log('Relatório guardado: '+R.titulo);salvar();b.disabled=true;b.textContent='Guardado'}
+    else if(a==='apagar'&&i!=null){if(!confirm('Apagar este relatório guardado?'))return;D.relatorios.splice(i,1);salvar();render()}})}
 
 /* ------------------------------ detalhe do lançamento ------------------------------ */
 function verReg(id){
@@ -785,7 +924,7 @@ function verReg(id){
   if(r.tipo==='desp'){const e=efetivo(r);
     h+='<div style="display:flex;gap:12px;align-items:center">'+icCat(r.cat)+'<div><b style="font-size:20px">'+esc(r.desc)+'</b><br><span class="n" style="font-size:24px;font-weight:800">'+fmt(r.valor,r.moeda)+'</span></div></div>';
     h+='<p class="small mute" style="margin-top:8px">'+dataBR(r.data)+' · '+catInfo(r.cat)[1]+' · '+(g?esc(g.nome):'sem grupo')+(r.rep?' · repete ('+r.rep+'), próxima em '+dataBR(r.repProx):'')+'</p>';
-    if(r.conv)h+='<div class="conv"><b>Convertida para '+r.conv.para+': <span class="n">'+fmt(e.total,e.moeda)+'</span></b><br><span class="small n">1 '+r.moeda+' = '+fmtTaxa(r.conv.taxa)+' '+r.conv.para+' · origem: '+esc(r.conv.origem||'manual')+(r.conv.detalhe?'<br>'+esc(r.conv.detalhe):'')+'</span></div>';
+    if(r.conv)h+='<div class="conv"><b>Convertida para '+r.conv.para+': <span class="n">'+fmt(e.total,e.moeda)+'</span></b><br><span class="small n">1 '+r.moeda+' = '+fmtTaxa(r.conv.taxa)+' '+r.conv.para+' · origem: '+esc(r.conv.origem||'manual')+(r.conv.detalhe?'<br>'+esc(r.conv.detalhe):'')+'</span>'+(r.conv.img?'<br><button class="btn sm alt" style="margin-top:6px" data-a="verImg" data-id="'+r.conv.img+'" data-volta="'+r.id+'">Ver print da conversão</button>':'')+'</div>';
     h+='<h3>Pagou</h3>'+Object.entries(e.pag).map(([k,v])=>'<div class="linha">'+avatar(k)+'<span class="nm">'+esc(nome(k))+'</span><b class="n">'+fmt(v,e.moeda)+'</b></div>').join('');
     h+='<h3>Parte de cada um</h3>'+Object.entries(e.part).map(([k,v])=>'<div class="linha">'+avatar(k)+'<span class="nm">'+esc(nome(k))+'</span><span class="n">'+fmt(v,e.moeda)+'</span></div>').join('');
     if(r.div)h+='<p class="small mute">Divisão: '+({igual:'igualmente',exato:'por valores',pct:'por percentual',cotas:'por cotas',ajuste:'igual com ajustes'}[r.div.modo])+'</p>'}
@@ -829,6 +968,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
   else if(a==='converterGrupo')formConverterGrupo(ds.g);
   else if(a==='importarSw')formImportarSw(ds.g||null);
   else if(a==='verLote')verLote(ds.lote);
+  else if(a==='verImg')verImagem(ds.id,ds.volta?()=>verReg(ds.volta):null);
   else if(a==='verReg')verReg(ds.id);
   else if(a==='aba')location.hash='#/g/'+ds.g+'/'+ds.aba;
   else if(a==='exportar')exportar(ds.g);
@@ -854,7 +994,9 @@ const st=t=>{$('salvo').textContent=t};
 // modo local, só para teste em localhost: dados no navegador, sem login
 if(['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).has('local')){
   let dados=null;try{dados=JSON.parse(localStorage.getItem('splitapp_local')||'null')}catch(e){}
-  window.REMOTO={dados,salvar(k,v){try{localStorage.setItem('splitapp_local',JSON.stringify(v))}catch(e){}st('salvo (local)')},flush(){}};
+  window.REMOTO={dados,salvar(k,v){try{localStorage.setItem('splitapp_local',JSON.stringify(v))}catch(e){}st('salvo (local)')},flush(){},
+    async salvarImagem(im){const id='img'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);try{localStorage.setItem('splitapp_img_'+id,im.dados)}catch(e){throw e}return id},
+    async lerImagem(id){const d=localStorage.getItem('splitapp_img_'+id);if(!d)throw new Error('não achei');return d}};
   $('gate').hidden=true;$('app').hidden=false;$('sair').hidden=true;window.SplitAppIniciar(window.REMOTO);
 }else{
 function pedirLogin(txt){gmsg.textContent=txt;gbtn.hidden=false;gbtn.disabled=false}
@@ -883,7 +1025,12 @@ else{
         const u=await client.from('splitapp').update(JSON.parse(JSON.stringify(body))).not('user_id','is',null);
         if(u.error){for(const k in body)if(k!=='atualizado_em'&&!(k in pend))pend[k]=body[k];st('falha ao salvar, tentando de novo');clearTimeout(tm);tm=setTimeout(flush,5000)}else st('salvo')}
       function flush(){clearTimeout(tm);return salvando=salvando.then(enviar,enviar)}
-      window.REMOTO={dados:r.data[0].dados,email,flush,salvar(k,v){pend[k]=v;st('alterado');clearTimeout(tm);tm=setTimeout(flush,1200)}};
+      window.REMOTO={dados:r.data[0].dados,email,flush,salvar(k,v){pend[k]=v;st('alterado');clearTimeout(tm);tm=setTimeout(flush,1200)},
+        // prints guardados à parte (tabela splitapp_imagens), carregados só quando abertos
+        async salvarImagem(im){const id='img'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+          const u=await client.from('splitapp_imagens').insert({id,tipo:im.tipo,nome:im.nome,mime:im.mime,largura:im.largura,altura:im.altura,dados:im.dados});
+          if(u.error)throw u.error;return id},
+        async lerImagem(id){const u=await client.from('splitapp_imagens').select('dados').eq('id',id).limit(1);if(u.error||!u.data||!u.data.length)throw u.error||new Error('não achei');return u.data[0].dados}};
       try{if(window.registrar)window.registrar('entrou no SplitApp',{usuario:email})}catch(e){}
       document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flush()});
       window.addEventListener('beforeunload',e=>{if(Object.keys(pend).length){flush();e.preventDefault()}});

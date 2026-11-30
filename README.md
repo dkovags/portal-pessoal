@@ -33,6 +33,14 @@ Divisão de despesas no estilo do Splitwise, publicada em `pessoal.kovags.com/sp
   iniciais (tipo `saldo`), agrupados por importação e com opção de excluir ou restaurar a importação inteira.
 - **Moedas:** todas as moedas ISO 4217 (lista do navegador, com nome em português), com as já usadas e as mais
   comuns no topo. Moedas sem centavos no padrão (HUF, JPY…) mostram os centavos quando o valor os tem.
+- **Cotação do Wise em tempo real:** botão "Cotação Wise agora" na conversão. Com valor, cota a compra da moeda (custo já
+  com a tarifa do Wise); sem valor, o câmbio comercial. As cotações vêm de `https://kovags.com/api/cambio/wise.php`
+  (repositório portal-kovags), que consulta a cotação pública do Wise, porque o Wise não aceita chamadas diretas do navegador.
+- **Relatório:** individual ou de todos, de um grupo ou de todos; saldo em cada moeda, taxa usada (Wise; se o Wise não
+  cotar, referência pública), valor convertido, valor com a tarifa do Wise e total consolidado; imprimir/PDF, CSV e
+  relatórios guardados (com as taxas da hora em que foram gerados).
+- **Prints guardados:** os prints da importação do Splitwise e da conversão ficam em `public.splitapp_imagens`
+  (JPEG de até 1080 px, RLS igual à de `splitapp`) e abrem na importação ou na despesa.
 - **Acesso e dados:** mesmo login Google do DizTudo (Neon Auth do projeto `diztudo`); só `kovags@gmail.com` entra.
   Os dados ficam em `public.splitapp` (um registro por usuário, campo `dados` em JSONB), com a mesma RLS de `estado`.
 - **Teste local:** `python3 -m http.server` na raiz e abrir `http://localhost:8000/splitapp/?local=1` (dados no
