@@ -4,7 +4,7 @@ export const icone = {
   voltar: html`<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
   escudo: html`<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>`,
   cupom: html`<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12l9-9 9 9-9 9z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="12" r="2" fill="currentColor"/></svg>`,
-  logo: html`<svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect x="2" y="4" width="24" height="22" rx="6" fill="none" stroke="#0F5F58" stroke-width="2"/><path d="M2 11h24M9 2v5M19 2v5" stroke="#0F5F58" stroke-width="2" stroke-linecap="round"/><path d="M9.5 18l3 3 6-6" fill="none" stroke="#B45309" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  logo: html`<svg width="28" height="28" viewBox="0 0 100 100" aria-hidden="true"><g fill="none" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"><path d="M12 47 L50 16 L88 47M23 40 V80 Q23 84 27 84 H73 Q77 84 77 80 V40" stroke="#0E7C6C"/><path d="M36 60 L46 70 L65 50" stroke="#C98A12"/></g></svg>`,
 };
 
 export const cabecalho = (titulo, voltar) => html`

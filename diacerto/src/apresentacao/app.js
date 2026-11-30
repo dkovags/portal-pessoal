@@ -44,7 +44,7 @@ function lerRota() {
 function portao(raiz, mensagem, acoes = [], demo = false) {
   raiz.innerHTML = String(html`
     <main class="tela portao">
-      <span class="marca"><span>DiaCerto</span></span>
+      <img class="logo logo-grande" src="./marca/logo.webp" alt="DiaCerto" width="220" height="122">
       <h1 class="titulo">Protótipo do piloto</h1>
       <p class="mudo" role="status">${mensagem}</p>
       ${acoes.map((a) => html`<button type="button" class="btn ${a.secundaria ? html`contorno` : ''}" data-acao="${a.id}">${a.rotulo}</button>`)}
