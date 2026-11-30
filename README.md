@@ -36,9 +36,11 @@ Divisão de despesas no estilo do Splitwise, publicada em `pessoal.kovags.com/sp
 - **Cotação do Wise em tempo real:** sempre a compra da moeda pelo Wise, já com a tarifa ("Cotação Wise agora" na conversão,
   com o valor preenchido). As cotações vêm de `https://kovags.com/api/cambio/wise.php` (repositório portal-kovags), que
   consulta a cotação pública do Wise, porque o Wise não aceita chamadas diretas do navegador.
-- **Relatório:** individual ou de todos, de um grupo ou de todos; saldo em cada moeda, taxa efetiva do Wise com tarifa
-  (quem deve: custo de comprar a moeda; quem recebe: quanto rende vendê-la), valor convertido e total consolidado. Se o
-  Wise não cotar uma moeda, usa taxa de referência, sem tarifa, indicada na fonte. Imprimir/PDF, CSV e relatórios guardados.
+- **Relatório:** individual ou de todos, de um grupo ou de todos, em três partes: (1) câmbio de conversão de cada moeda:
+  compra no Wise via Pix do volume que troca de mãos, com tarifas e impostos (câmbio efetivo, como o VET); sem cotação do
+  Wise, ExchangeRate-API mais a tarifa média do Wise nas outras moedas do relatório; (2) a receber e a pagar de cada
+  pessoa, na moeda e convertido, com resumo; (3) na última página impressa, proposta de pagamento com o menor número de
+  transferências (maior devedor com maior credor) e o Pix de quem recebe. Imprimir/PDF, CSV e relatórios guardados.
 - **Prints guardados:** prints da importação do Splitwise e da conversão ficam em `public.splitapp_imagens` (JPEG de até
   1080 px) e abrem na importação ou na despesa; dá para anexar prints a uma importação já feita.
 - **Vários usuários:** pessoas cadastradas com e-mail Google entram pelo Google e veem só os grupos de que participam
