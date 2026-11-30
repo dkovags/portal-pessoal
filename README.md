@@ -40,7 +40,10 @@ Divisão de despesas no estilo do Splitwise, publicada em `pessoal.kovags.com/sp
   compra no Wise via Pix do volume que troca de mãos, com tarifas e impostos (câmbio efetivo, como o VET); sem cotação do
   Wise, ExchangeRate-API mais a tarifa média do Wise nas outras moedas do relatório; (2) a receber e a pagar de cada
   pessoa, na moeda e convertido, com resumo; (3) na última página impressa, proposta de pagamento com o menor número de
-  transferências (maior devedor com maior credor) e o Pix de quem recebe. Imprimir/PDF, CSV e relatórios guardados.
+  transferências (maior devedor com maior credor) e o Pix de quem recebe. Moedas marcadas como "acertar na própria
+  moeda" são liquidadas nelas mesmas, sem conversão; só as demais são convertidas e acertadas por Pix. Quando o Wise
+  tem a taxa mas não vende a moeda (caso do AZN), usa a taxa do Wise; a tarifa estimada é a média ponderada das tarifas
+  do Wise no relatório. O cabeçalho mostra quem emitiu. Imprimir/PDF, CSV e relatórios guardados.
 - **Prints guardados:** prints da importação do Splitwise e da conversão ficam em `public.splitapp_imagens` (JPEG de até
   1080 px) e abrem na importação ou na despesa; dá para anexar prints a uma importação já feita.
 - **Vários usuários:** pessoas cadastradas com e-mail Google entram pelo Google e veem só os grupos de que participam
