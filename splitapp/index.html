@@ -109,6 +109,7 @@ main{max-width:840px;margin:0 auto;padding:14px 16px 128px}
 .btn.del{background:none;color:var(--neg);border:1px solid currentColor}
 .btn:disabled{opacity:.5;cursor:default}
 .acoes{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.acoes.linha{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}.acoes.linha::-webkit-scrollbar{display:none}.acoes.linha .btn{flex:none;white-space:nowrap}@media(min-width:481px){.acoes.linha .ct{display:none}}@media(max-width:480px){.acoes.linha .lg,.acoes.linha .sofab{display:none}.acoes.linha .btn{flex:1 1 0}}@media(max-width:720px){.acoes.linha{gap:6px}.acoes.linha .btn{padding:8px 11px;font-size:14px;min-height:40px}}
 .seg{display:flex;gap:4px;margin:14px 0 8px;padding:4px;background:var(--sup2);border:1px solid var(--linha);border-radius:12px;overflow-x:auto}
 .seg button{flex:1 0 auto;border:0;background:none;border-radius:9px;padding:7px 12px;min-height:36px;font-size:14px;font-weight:600;color:var(--mute);cursor:pointer;white-space:nowrap}
 .seg button[aria-pressed=true]{background:var(--sup);color:var(--tinta);box-shadow:0 1px 2px rgba(16,40,42,.12)}
@@ -620,7 +621,7 @@ function vGrupo(C,gid,aba){
   const comQuem=new Set(meus.map(x=>x.de===EU?x.para:x.de)).size;
   const rod=st.rel.length?(meus.length?meus.length+' saldo'+(meus.length>1?'s':'')+' seu'+(meus.length>1?'s':'')+' com '+comQuem+' pessoa'+(comQuem>1?'s':''):'Nenhum saldo seu')+(outros?' e '+outros+' entre as outras pessoas':'')+'. <a href="#/g/'+gid+'/saldos">Ver quem deve a quem</a>':'';
   let h='<a class="voltar" href="#/grupos">← Grupos</a>'+cedula((g.tipo||'Grupo')+' em '+g.moeda,g.nome,g.membros.map(nome).map(esc).join(', '),l,rod);
-  h+='<div class="acoes"><button class="btn" data-a="novaDesp" data-g="'+gid+'">Adicionar despesa</button><button class="btn alt" data-a="acertar" data-g="'+gid+'">Registrar pagamento</button>'+'<button class="btn alt" data-a="importarSw" data-g="'+gid+'">Importar do Splitwise</button>'+(pode.configGrupo(g)&&(ADMIN||!consolidacaoValida(g))?'<button class="btn alt" data-a="consolidar" data-g="'+gid+'">'+(g.consolidacao&&consolidacaoValida(g)?'Ver consolidação':'Consolidar lançamentos')+'</button>':'')+
+  h+='<div class="acoes linha"><button class="btn sofab" data-a="novaDesp" data-g="'+gid+'">Adicionar despesa</button><button class="btn alt" data-a="acertar" data-g="'+gid+'"><span class="lg">Registrar pagamento</span><span class="ct">Pagamento</span></button>'+(pode.configGrupo(g)&&(ADMIN||!consolidacaoValida(g))?'<button class="btn alt" data-a="consolidar" data-g="'+gid+'">'+(g.consolidacao&&consolidacaoValida(g)?'Ver consolidação':'<span class="lg">Consolidar lançamentos</span><span class="ct">Consolidar</span>')+'</button>':'')+
     (ADMIN&&g.consolidacao?'<button class="btn del" data-a="reabrir" data-g="'+gid+'">Reabrir saldo calculado</button>':'')+'</div>';
   if(g.consolidacao){const ok=consolidacaoValida(g),c=g.consolidacao,qd=new Date(c.em).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'});
     h+='<p class="small" style="margin:-4px 0 10px"><b class="'+(ok?'pos':'neg')+'">'+(ok?'Lançamentos consolidados':'Consolidação desatualizada')+'</b> · câmbio congelado em '+qd+' ('+c.moeda+')'+(ok?'':'; houve lançamentos ou alterações depois. Os relatórios voltam a ser provisórios até consolidar de novo.')+'</p>'}
@@ -647,7 +648,7 @@ function configGrupo(g){
   '<label class="opc"><input type="checkbox" id="cgSimp"'+(g.simplificar!==false?' checked':'')+'> <span><b>Simplificar dívidas</b><br><span class="mute small">Reorganiza as dívidas para o menor número de pagamentos, sem mudar o saldo de ninguém.</span></span></label>'+
   '<h3>Pessoas do grupo</h3><div class="chips" id="cgMembros">'+[EU,...D.pessoas.map(p=>p.id)].map(id=>'<button type="button" class="chip" data-id="'+id+'" aria-pressed="'+g.membros.includes(id)+'"'+(id===EU?' disabled':'')+'>'+esc(nome(id))+'</button>').join('')+'</div>'+
   '<div class="acoes"><button class="btn sm alt" data-a="novaPessoa" data-g="'+g.id+'">Nova pessoa</button></div>'+
-  '<p class="erro" id="cgErro"></p><div class="acoes"><button class="btn" data-a="salvarGrupo" data-g="'+g.id+'">Salvar</button><button class="btn alt" data-a="exportar" data-g="'+g.id+'">Exportar CSV</button><button class="btn alt" data-a="arquivar" data-g="'+g.id+'">'+(g.arquivado?'Desarquivar':'Arquivar')+'</button></div></div>'}
+  '<p class="erro" id="cgErro"></p><div class="acoes"><button class="btn" data-a="salvarGrupo" data-g="'+g.id+'">Salvar</button><button class="btn alt" data-a="importarSw" data-g="'+g.id+'">Importar do Splitwise</button><button class="btn alt" data-a="exportar" data-g="'+g.id+'">Exportar CSV</button><button class="btn alt" data-a="arquivar" data-g="'+g.id+'">'+(g.arquivado?'Desarquivar':'Arquivar')+'</button></div></div>'}
 
 function vAmigo(C,pid){
   const p=pessoa(pid);if(!p){main.innerHTML='<p>Pessoa não encontrada.</p><a href="#/amigos">Voltar</a>';return}
