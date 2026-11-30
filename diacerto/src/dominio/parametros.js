@@ -26,6 +26,9 @@ export const PARAMETROS_PADRAO = Object.freeze({
   regioes: Object.freeze({ preferenciaisMaximo: 3 }),
   // ocorrência grave: prazo para acolher (responsável, medidas iniciais e próxima ação), não para resolver
   ocorrencias: Object.freeze({ acolhimentoGraveHoras: 2 }),
+  // indicação de profissionais: qualificação da indicada e bônus único para quem indicou (sem limite de indicações)
+  indicacaoProfissional: Object.freeze({ atendimentos: 5, clientesDistintos: 3, avaliacoesMinimas: 3, notaMinima: 4.5, prazoDias: 60,
+    bonus: reais(100), inatividadeDias: 365 }),
 });
 
 // Parâmetros que a operação pode alterar (RF7). A janela de funcionamento e o limite semanal
@@ -40,10 +43,13 @@ export const LIMITES_EDITAVEIS = Object.freeze({
   piloto: { tetoPerda: [0, reais(1000000)], custoFixoMensal: [0, reais(100000)], divulgacaoMensal: [0, reais(100000)] },
   regioes: { preferenciaisMaximo: [1, 8] },
   ocorrencias: { acolhimentoGraveHoras: [1, 72] },
+  indicacaoProfissional: { atendimentos: [1, 50], clientesDistintos: [1, 20], avaliacoesMinimas: [0, 50], notaMinima: [1, 5], prazoDias: [7, 365],
+    bonus: [0, reais(2000)], inatividadeDias: [30, 3650] },
 });
 const INTEIROS = new Set(['taxaCliente.avulso', 'taxaCliente.pacote', 'piso.diaria', 'piso.meiaDiaria',
   'cancelamento.horasGratuitas', 'pacote.quantidade', 'pacote.validadeMeses', 'piloto.tetoPerda', 'piloto.custoFixoMensal', 'piloto.divulgacaoMensal',
-  'regioes.preferenciaisMaximo', 'ocorrencias.acolhimentoGraveHoras']);
+  'regioes.preferenciaisMaximo', 'ocorrencias.acolhimentoGraveHoras', 'indicacaoProfissional.atendimentos', 'indicacaoProfissional.clientesDistintos',
+  'indicacaoProfissional.avaliacoesMinimas', 'indicacaoProfissional.prazoDias', 'indicacaoProfissional.bonus', 'indicacaoProfissional.inatividadeDias']);
 
 /** Só a parte editável dos parâmetros, validada. @returns {{comissao, taxaCliente, piso, cancelamento, pacote, piloto}} */
 export function validarParametros(valores) {

@@ -105,6 +105,7 @@ export const candidaturaDeLinha = (l) => ({
   agenda: { diasDaSemana: l.agenda_dias ?? [], inicio: l.agenda_inicio, fim: l.agenda_fim },
   verificacao: l.verificacao ?? {}, aceiteConduta: l.aceite_conduta_em ?? null,
   motivoReprovacao: l.motivo_reprovacao ?? '', diaristaId: l.diarista_id ?? null, criadaEm: new Date(l.criada_em), email: l.email ?? null,
+  cpf: l.cpf ?? null, codigoIndicacao: l.codigo_indicacao ?? null, indicadaPor: l.indicada_por ?? null, aprovadaEm: l.aprovada_em ? new Date(l.aprovada_em) : null,
 });
 
 export const linhaDeCandidatura = (c) => ({
@@ -114,6 +115,7 @@ export const linhaDeCandidatura = (c) => ({
   agenda_dias: c.agenda.diasDaSemana, agenda_inicio: c.agenda.inicio, agenda_fim: c.agenda.fim,
   verificacao: c.verificacao, aceite_conduta_em: c.aceiteConduta, motivo_reprovacao: c.motivoReprovacao,
   diarista_id: c.diaristaId, email: c.email ?? null, ...(c.criadaEm ? { criada_em: new Date(c.criadaEm).toISOString() } : {}),
+  cpf: c.cpf ?? null, codigo_indicacao: c.codigoIndicacao ?? null, indicada_por: c.indicadaPor ?? null, aprovada_em: c.aprovadaEm ? new Date(c.aprovadaEm).toISOString() : null,
 });
 
 export const ocorrenciaDeLinha = (l) => ({
@@ -218,4 +220,20 @@ export const linhaDeDuvida = (d) => ({
   id: d.id, recebida_em: iso(d.recebidaEm), canal: d.canal, perfil: d.perfil, categoria: d.categoria, pergunta: d.pergunta,
   resposta: d.resposta, contato_oculto: d.contatoOculto, minutos: d.minutos, resposta_id: d.respostaId, atendente: d.atendente,
   registrada_em: iso(d.registradaEm),
+});
+
+// Indicação de profissionais
+const dataOuNulo = (v) => (v ? new Date(v) : null);
+const isoOuNulo = (v) => (v ? new Date(v).toISOString() : null);
+export const codigoDeIndicacaoDeLinha = (l) => ({ codigo: l.codigo, diaristaId: l.diarista_id, criadoEm: new Date(l.criado_em) });
+export const linhaDeCodigoDeIndicacao = (c) => ({ codigo: c.codigo, diarista_id: c.diaristaId, criado_em: isoOuNulo(c.criadoEm) ?? new Date().toISOString() });
+export const indicacaoDeLinha = (l) => ({
+  id: l.id, indicadoraId: l.indicadora_id, candidaturaId: l.candidatura_id, indicadaId: l.indicada_id ?? null, situacao: l.situacao, motivo: l.motivo ?? '',
+  aprovadaEm: dataOuNulo(l.aprovada_em), prazoAte: dataOuNulo(l.prazo_ate), regras: l.regras ?? null, bonus: l.bonus ?? 0, bonusPagoEm: dataOuNulo(l.bonus_pago_em),
+  criadaEm: new Date(l.criada_em), atualizadaEm: dataOuNulo(l.atualizada_em),
+});
+export const linhaDeIndicacao = (i) => ({
+  id: i.id, indicadora_id: i.indicadoraId, candidatura_id: i.candidaturaId, indicada_id: i.indicadaId ?? null, situacao: i.situacao, motivo: i.motivo ?? '',
+  aprovada_em: isoOuNulo(i.aprovadaEm), prazo_ate: isoOuNulo(i.prazoAte), regras: i.regras ?? null, bonus: i.bonus ?? 0, bonus_pago_em: isoOuNulo(i.bonusPagoEm),
+  criada_em: isoOuNulo(i.criadaEm), atualizada_em: isoOuNulo(i.atualizadaEm),
 });

@@ -2,7 +2,7 @@ import { gerarDadosFicticios } from './dados-ficticios.js';
 import { respostasIniciais } from '../../dominio/index.js';
 import {
   repositorioDiaristasEmMemoria, repositorioClientesEmMemoria, repositorioAtendimentosEmMemoria,
-  repositorioPacotesEmMemoria, repositorioCuponsEmMemoria, repositorioRecorrenciasEmMemoria, repositorioMedidasEmMemoria, repositorioBloqueiosEmMemoria, repositorioAuditoriaEmMemoria, repositorioSolicitacoesEmMemoria, repositorioMensagensEmMemoria, repositorioRespostasDeAjudaEmMemoria, repositorioDuvidasEmMemoria, repositorioInteressesEmMemoria, repositorioCandidaturasEmMemoria, repositorioOcorrenciasEmMemoria, repositorioPerfisEmMemoria, repositorioAvaliacoesEmMemoria,
+  repositorioPacotesEmMemoria, repositorioCuponsEmMemoria, repositorioRecorrenciasEmMemoria, repositorioMedidasEmMemoria, repositorioBloqueiosEmMemoria, repositorioAuditoriaEmMemoria, repositorioSolicitacoesEmMemoria, repositorioMensagensEmMemoria, repositorioRespostasDeAjudaEmMemoria, repositorioDuvidasEmMemoria, repositorioCodigosDeIndicacaoEmMemoria, repositorioIndicacoesProfissionaisEmMemoria, repositorioInteressesEmMemoria, repositorioCandidaturasEmMemoria, repositorioOcorrenciasEmMemoria, repositorioPerfisEmMemoria, repositorioAvaliacoesEmMemoria,
   repositorioAceitesEmMemoria, repositorioParametrosEmMemoria, repositorioLocaisEmMemoria,
 } from './repositorios.js';
 import { pagamentoSimulado, notificadorSimulado, relogio as criarRelogio, geradorDeIds } from './servicos.js';
@@ -31,6 +31,8 @@ export function criarInfraestruturaEmMemoria(op = {}) {
     mensagens: repositorioMensagensEmMemoria(),
     respostasDeAjuda: repositorioRespostasDeAjudaEmMemoria(respostasIniciais(relogio.agora())),
     duvidas: repositorioDuvidasEmMemoria(),
+    codigosDeIndicacao: repositorioCodigosDeIndicacaoEmMemoria(),
+    indicacoesProfissionais: repositorioIndicacoesProfissionaisEmMemoria(),
     candidaturas: repositorioCandidaturasEmMemoria(dados.candidaturas),
     ocorrencias: repositorioOcorrenciasEmMemoria(dados.ocorrencias),
     perfis: repositorioPerfisEmMemoria(dados.perfis),

@@ -2,6 +2,8 @@ import { reciboDoAtendimento, extratoDoMes, informeAnual, receitaDoMes, RegraDeN
 
 /** RF17: recibos, extratos e receita da plataforma. */
 export function criarCasosDeFinanceiro(dep) {
+  const bonusPagos = async (diaristaId) => (dep.indicacoesProfissionais
+    ? (await dep.indicacoesProfissionais.listar()).filter((i) => i.indicadoraId === diaristaId && i.situacao === 'bonus_pago') : []);
   return {
     async reciboDoAtendimento({ atendimentoId, clienteId }) {
       const a = await dep.atendimentos.obter(atendimentoId);
@@ -21,12 +23,12 @@ export function criarCasosDeFinanceiro(dep) {
 
     async extratoDeRepasses({ diaristaId, mes }) {
       if (!/^\d{4}-\d{2}$/.test(String(mes))) throw new RegraDeNegocioViolada('MES', 'Mês inválido.');
-      return extratoDoMes(await dep.atendimentos.listarPorDiarista(diaristaId), mes);
+      return extratoDoMes(await dep.atendimentos.listarPorDiarista(diaristaId), mes, await bonusPagos(diaristaId));
     },
 
     async informeAnualDaDiarista({ diaristaId, ano }) {
       const d = await dep.diaristas.obter(diaristaId);
-      return { ...informeAnual(await dep.atendimentos.listarPorDiarista(diaristaId), ano), profissional: d?.nome ?? '' };
+      return { ...informeAnual(await dep.atendimentos.listarPorDiarista(diaristaId), ano, await bonusPagos(diaristaId)), profissional: d?.nome ?? '' };
     },
 
     /** Operação: receita do mês, base para a nota fiscal emitida pelo contador. */

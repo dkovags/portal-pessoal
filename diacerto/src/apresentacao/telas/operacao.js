@@ -17,6 +17,7 @@ const celularFormatado = (c) => (c.length === 11 ? `(${c.slice(0, 2)}) ${c.slice
 
 async function abaCadastros(ctx) {
   const lista = await ctx.casos.listarCandidaturas();
+  const indicacoes = ctx.casos.indicacoesDeProfissionais ? await ctx.casos.indicacoesDeProfissionais() : [];
   const e = ctx.estado('operacao', { nome: '', celular: '', erro: '' });
   return {
     html: html`
@@ -30,6 +31,14 @@ async function abaCadastros(ctx) {
               ? html`<span class="mudo mini">${c.pendencias.length ? `${c.pendencias.length} ${c.pendencias.length === 1 ? 'pendência' : 'pendências'} para aprovar` : 'Pronta para aprovar'}</span>` : ''}
           </a>`)}
       </section>
+      ${indicacoes.length ? html`<section class="pilha-curta">
+        <h2 class="subtitulo">Indicações de profissionais</h2>
+        <span class="mudo mini">Bônus pagos: ${indicacoes.filter((i) => i.situacao === 'bonus_pago').length}, total ${moeda(indicacoes.reduce((s, i) => s + (i.situacao === 'bonus_pago' ? i.bonus : 0), 0))}. O sistema confere a qualificação quando esta tela ou a da profissional é aberta.</span>
+        ${indicacoes.map((i) => html`<div class="cartao pilha-curta pequeno">
+          <div class="entre"><span><strong>${i.nome || 'Candidata'}</strong>, indicada por ${i.indicadora}</span><span class="etiqueta ${i.situacao === 'bonus_pago' ? '' : html`neutra`}">${i.rotulo}</span></div>
+          <span class="mudo mini">${i.servicosPrestados} serviços prestados${i.progresso ? ` · ${i.progresso.atendimentos}/${i.progresso.metaAtendimentos} atendimentos válidos, ${i.progresso.clientes}/${i.progresso.metaClientes} clientes, média ${i.media === null ? 'sem avaliações' : String(i.media).replace('.', ',')}${i.progresso.semGraves ? '' : ', com ocorrência grave'}` : ''}${i.situacao === 'em_qualificacao' ? ` · prazo ${new Date(i.prazoAte).toLocaleDateString('pt-BR')}` : ''}${i.motivo ? ` · ${i.motivo}` : ''}</span>
+        </div>`)}
+      </section>` : ''}
       <form class="cartao pilha-curta" data-novo>
         <h2 class="subtitulo">Começar um cadastro agora</h2>
         <label>Nome completo<input name="nome" value="${e.nome}" required></label>

@@ -9,6 +9,7 @@ export function pagamentoSimulado() {
     async autorizar(p) { const autorizacao = `sim-${++n}`; registro.push({ tipo: 'autorizacao', autorizacao, ...p }); return { autorizacao }; },
     async capturarComSplit(p) { registro.push({ tipo: 'captura', ...p }); },
     async estornar(p) { registro.push({ tipo: 'estorno', ...p }); },
+    async transferirBonus(p) { if (!registro.some((r) => r.tipo === 'bonus' && r.idempotencia === p.idempotencia)) registro.push({ tipo: 'bonus', ...p }); },
   };
 }
 

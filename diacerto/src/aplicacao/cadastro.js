@@ -1,7 +1,8 @@
 import {
   novaCandidatura, pendenciasDaCandidatura, normalizarTransportePorRegiao, normalizarPreferenciais, iniciaisDe, nomePublico, normalizarEmail, novoPerfil,
-  STATUS_CANDIDATURA, ITENS_VERIFICACAO, RESULTADOS, RegraDeNegocioViolada, PARAMETROS_PADRAO,
+  STATUS_CANDIDATURA, ITENS_VERIFICACAO, RESULTADOS, RegraDeNegocioViolada, PARAMETROS_PADRAO, normalizarCpf,
 } from '../dominio/index.js';
+import { donaDoCodigo, vincularIndicacao, aoAprovar, aoReprovar } from './indicacao-profissional.js';
 import { chaveDia } from './datas.js';
 
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
@@ -31,9 +32,11 @@ export function criarCasosDeCadastro(dep) {
 
   return {
     /** Pedido de contato feito pela própria candidata no site. */
-    async solicitarContato({ nome, celular, regiao }) {
-      const c = novaCandidatura({ id: dep.ids.novo(), nome, celular, regiao });
+    async solicitarContato({ nome, celular, regiao, codigoIndicacao = null }) {
+      const dona = await donaDoCodigo(dep, codigoIndicacao);
+      const c = { ...novaCandidatura({ id: dep.ids.novo(), nome, celular, regiao }), codigoIndicacao: dona?.codigo ?? null, indicadaPor: dona?.diaristaId ?? null };
       await dep.candidaturas.salvar({ ...c, criadaEm: dep.relogio.agora() });
+      await vincularIndicacao(dep, c);
       await dep.notificador.enviar({ para: 'operacao', canal: 'email', texto: `Novo pedido de cadastro: ${c.nome}.` });
       return c;
     },
@@ -69,6 +72,17 @@ export function criarCasosDeCadastro(dep) {
         // transporte por região: só regiões que ela atende; valor igual ao padrão não precisa ficar guardado
         nova.precos = { ...nova.precos, transportePorRegiao: normalizarTransportePorRegiao(nova.precos.transportePorRegiao, nova.regioes, nova.precos.transporte) };
       }
+      if ('cpf' in alteracoes) {
+        nova.cpf = alteracoes.cpf ? normalizarCpf(alteracoes.cpf) : null;
+        const outra = nova.cpf && (await dep.candidaturas.listar()).find((x) => x.id !== c.id && x.cpf === nova.cpf
+          && [STATUS_CANDIDATURA.CONTATO, STATUS_CANDIDATURA.EM_CADASTRO].includes(x.status));
+        if (outra) throw new RegraDeNegocioViolada('CPF_EM_USO', `Já existe um cadastro em andamento com este CPF (${outra.nome}).`);
+      }
+      if ('codigoIndicacao' in alteracoes) {
+        const dona = await donaDoCodigo(dep, alteracoes.codigoIndicacao);
+        nova.codigoIndicacao = dona?.codigo ?? null;
+        nova.indicadaPor = dona?.diaristaId ?? null;
+      }
       if ('email' in alteracoes) {
         nova.email = alteracoes.email ? normalizarEmail(alteracoes.email) : null;
         const dono = nova.email && dep.perfis ? await dep.perfis.porEmail(nova.email) : null;
@@ -84,6 +98,7 @@ export function criarCasosDeCadastro(dep) {
         }
       }
       await dep.candidaturas.salvar(nova);
+      if ('codigoIndicacao' in alteracoes) await vincularIndicacao(dep, nova);
       return comPendencias(nova);
     },
 
@@ -121,8 +136,9 @@ export function criarCasosDeCadastro(dep) {
         acesso = novoPerfil({ email: c.email, papel: 'diarista', diaristaId: diarista.id });
         await dep.perfis.salvar(acesso);
       }
-      const aprovada = { ...c, status: STATUS_CANDIDATURA.APROVADA, diaristaId: diarista.id };
+      const aprovada = { ...c, status: STATUS_CANDIDATURA.APROVADA, diaristaId: diarista.id, aprovadaEm: agora };
       await dep.candidaturas.salvar(aprovada);
+      await aoAprovar(dep, aprovada);
       await dep.notificador.enviar({ para: c.celular, canal: 'whatsapp', texto: 'Seu cadastro no DiaCerto foi aprovado.' });
       return { candidatura: aprovada, diarista, acesso };
     },
@@ -133,6 +149,7 @@ export function criarCasosDeCadastro(dep) {
       if (String(motivo ?? '').trim().length < 5) throw new RegraDeNegocioViolada('MOTIVO', 'Registre o motivo (uso interno).');
       const nova = { ...c, status: STATUS_CANDIDATURA.REPROVADA, motivoReprovacao: String(motivo).trim().slice(0, 300) };
       await dep.candidaturas.salvar(nova);
+      await aoReprovar(dep, nova);
       return nova;
     },
   };

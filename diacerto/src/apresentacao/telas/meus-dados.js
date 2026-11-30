@@ -118,7 +118,7 @@ export async function telaInforme(ctx, rota) {
         <span class="pequeno">Profissional: ${inf.profissional}</span>
         ${inf.meses.filter((m) => m.recebido).map((m) => html`<div class="entre pequeno"><span>${NOMES[m.mes - 1]}/${ano} · ${m.atendimentos} atend.</span><span>${moeda(m.recebido)}</span></div>`)}
         <div class="entre total"><span>Total recebido</span><span>${moeda(inf.total)}</span></div>
-        <span class="mudo mini">${inf.atendimentos} atendimentos. Comissão retida pela plataforma no ano: ${moeda(inf.comissaoPaga)}. Valores de transporte e de cancelamentos fora do prazo estão incluídos no total. Use para a sua declaração e para a contribuição ao INSS; na dúvida, procure um contador.</span>
+        <span class="mudo mini">${inf.atendimentos} atendimentos. Comissão retida pela plataforma no ano: ${moeda(inf.comissaoPaga)}. Valores de transporte e de cancelamentos fora do prazo estão incluídos no total${inf.bonusIndicacao ? `, assim como ${moeda(inf.bonusIndicacao)} de bônus de indicação` : ''}. Use para a sua declaração e para a contribuição ao INSS; na dúvida, procure um contador.</span>
       </article>
       <button type="button" class="btn contorno" data-imprimir>Imprimir ou salvar em PDF</button>`,
     ligar(raiz) { raiz.querySelector('[data-imprimir]').addEventListener('click', () => window.print()); },

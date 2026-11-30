@@ -56,7 +56,7 @@ test('postgres: agenda, preços, cadastro aprovado e ocorrência com reembolso',
   const dia = Object.keys(painel.diarista.disponibilidade).sort().at(-1);
   await casos.definirDisponibilidade('d1', dia, null);
   assert.ok(!(await dep.diaristas.obter('d1')).disponibilidade[dia]);
-  await casos.atualizarCandidatura('k2', { verificacao: { referencia_2: 'ok', conversa: 'ok' } });
+  await casos.atualizarCandidatura('k2', { cpf: '52998224725', verificacao: { referencia_2: 'ok', conversa: 'ok' } });
   await casos.registrarAceiteDaConduta('k2');
   const { diarista } = await casos.aprovarCandidatura('k2');
   assert.equal((await dep.diaristas.obter(diarista.id)).nome, 'Benedita L.');

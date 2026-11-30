@@ -48,6 +48,9 @@ export async function telaCadastro(ctx, rota) {
     1: () => html`
       <label>Nome completo<input name="nome" value="${c.nome}" required></label>
       <label>WhatsApp com DDD<input name="celular" inputmode="tel" value="${c.celular}" required></label>
+      <label>CPF<input name="cpf" inputmode="numeric" autocomplete="off" value="${c.cpf ?? ''}" placeholder="só números"></label>
+      <label>Código de indicação (se outra profissional indicou)<input name="codigoIndicacao" value="${c.codigoIndicacao ?? ''}" placeholder="opcional" autocapitalize="characters"></label>
+      ${c.codigoIndicacao ? html`<span class="mudo mini">Indicada pelo código ${c.codigoIndicacao}. Na aprovação, o sistema confere pelo CPF se a indicação vale para o bônus.</span>` : ''}
       <label>E-mail da conta Google (para ela entrar no DiaCerto)<input name="email" type="email" value="${c.email ?? ''}" placeholder="opcional"></label>
       <label>Anos de experiência<input name="anosExperiencia" inputmode="numeric" value="${c.anosExperiencia}"></label>
       <fieldset class="pilha-curta"><legend class="rotulo">Regiões onde atende</legend>
@@ -55,7 +58,7 @@ export async function telaCadastro(ctx, rota) {
       ${c.regioes.length ? html`<fieldset class="pilha-curta"><legend class="rotulo">Preferenciais (até ${parametros.regioes?.preferenciaisMaximo ?? 3}, entre as que atende)</legend>
         <div class="chips">${c.regioes.map((r) => marcavel('preferenciais', r, r, (c.regioesPreferenciais ?? []).includes(r)))}</div>
         <span class="mudo mini">Quem busca nessas regiões vê a profissional primeiro. A escolha é dela.</span></fieldset>` : ''}
-      <p class="mudo mini">No perfil aparece só o primeiro nome e a inicial do sobrenome. O celular não é mostrado aos clientes.</p>`,
+      <p class="mudo mini">No perfil aparece só o primeiro nome e a inicial do sobrenome. O celular e o CPF não são mostrados aos clientes. O CPF serve para o informe de rendimentos e para conferir indicações.</p>`,
     2: () => html`
       <fieldset class="pilha-curta"><legend class="rotulo">Tarefas que faz</legend>
         <div class="chips">${TAREFAS_CATALOGO.map((t) => marcavel('tarefas', t, t, c.tarefas.includes(t)))}</div></fieldset>
@@ -140,7 +143,7 @@ export async function telaCadastro(ctx, rota) {
         ev.preventDefault();
         const f = new FormData(form);
         const alteracoes = {
-          1: () => ({ nome: f.get('nome'), email: String(f.get('email') ?? '').trim() || null, celular: String(f.get('celular')).replace(/\D/g, ''), anosExperiencia: Number(f.get('anosExperiencia')) || 0, regioes: f.getAll('regioes'), regioesPreferenciais: f.getAll('preferenciais') }),
+          1: () => ({ nome: f.get('nome'), cpf: String(f.get('cpf') ?? '').trim() || null, codigoIndicacao: String(f.get('codigoIndicacao') ?? '').trim() || null, email: String(f.get('email') ?? '').trim() || null, celular: String(f.get('celular')).replace(/\D/g, ''), anosExperiencia: Number(f.get('anosExperiencia')) || 0, regioes: f.getAll('regioes'), regioesPreferenciais: f.getAll('preferenciais') }),
           2: () => ({ tarefas: f.getAll('tarefas'), naoFaz: String(f.get('naoFaz')).trim() }),
           3: () => ({ precos: { diaria: lerReais(f.get('diaria')) || 0, meiaDiaria: lerReais(f.get('meiaDiaria')) || 0, transporte: lerReais(f.get('transporte')) || 0, transportePorRegiao: lerTransportePorRegiao(f, c.regioes), descontoPacote: (Number(f.get('descontoPacote')) || 0) / 100 } }),
           4: () => ({ agenda: { diasDaSemana: f.getAll('dias').map(Number), inicio: Number(f.get('inicio')), fim: Number(f.get('fim')) } }),

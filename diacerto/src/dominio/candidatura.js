@@ -41,13 +41,14 @@ export function novaCandidatura(dados) {
     precos: { diaria: 0, meiaDiaria: 0, transporte: 0, transportePorRegiao: {}, descontoPacote: 0 },
     agenda: { diasDaSemana: [], inicio: 8, fim: 17 },
     verificacao: Object.fromEntries(ITENS_VERIFICACAO.map((i) => [i.id, { resultado: 'pendente', data: null }])),
-    aceiteConduta: null, motivoReprovacao: '', diaristaId: null, email: null,
+    aceiteConduta: null, motivoReprovacao: '', diaristaId: null, email: null, cpf: null, codigoIndicacao: null, indicadaPor: null, aprovadaEm: null,
   };
 }
 
 /** Lista o que ainda impede a aprovação. Vazia = pode aprovar. */
 export function pendenciasDaCandidatura(c, parametros = PARAMETROS_PADRAO) {
   const p = [];
+  if (!c.cpf) p.push('Informar o CPF.');
   if (!c.regioes.length) p.push('Escolher ao menos uma região de atendimento.');
   if (!c.tarefas.length) p.push('Escolher ao menos uma tarefa.');
   try { validarPrecosDaDiarista(c.precos, parametros); } catch (e) { p.push(e.message); }

@@ -187,6 +187,10 @@ create table diacerto.candidaturas (
   transporte_por_regiao jsonb not null default '{}'
     constraint candidaturas_transporte_por_regiao_check check (jsonb_typeof(transporte_por_regiao) = 'object'),
   regioes_preferenciais text[] not null default '{}',
+  cpf text constraint candidaturas_cpf_check check (cpf ~ '^\d{11}$'),
+  codigo_indicacao text,
+  indicada_por text references diacerto.diaristas(id),
+  aprovada_em timestamptz,
   check (status <> 'aprovada' or (diarista_id is not null and aceite_conduta_em is not null))
 );
 
@@ -454,3 +458,31 @@ insert into diacerto.respostas_ajuda (id, categoria, publico, pergunta, variacoe
   ('r21', 'dados', 'todos', 'Como o DiaCerto trata os meus dados?', array['Posso apagar a minha conta?', 'Quem vê o meu endereço?']::text[], 'O endereço só aparece para a profissional que aceitou o pedido, até o fim do dia do atendimento. Em "Meus dados" você baixa tudo o que guardamos sobre você, corrige o cadastro e faz pedidos de exclusão ou informação, respondidos em até 15 dias.', 'Política de privacidade; Regras vigentes, seção 12', 210, 'aprovada', 1, 'conteúdo inicial', now(), 'conteúdo inicial (revisar)')
 on conflict (id) do nothing;
 
+-- Código de indicação de cada profissional (criado na primeira vez que ela pede).
+create table diacerto.codigos_indicacao_profissional (
+  codigo text primary key check (codigo ~ '^[A-Z0-9]{4,12}$'),
+  diarista_id text not null unique references diacerto.diaristas(id),
+  criado_em timestamptz not null default now()
+);
+
+-- Indicação de uma candidata por uma profissional: bônus único quando a indicada cumpre a qualificação.
+-- As regras em vigor na aprovação ficam guardadas em "regras".
+create table diacerto.indicacoes_profissionais (
+  id text primary key,
+  indicadora_id text not null references diacerto.diaristas(id),
+  candidatura_id text not null unique references diacerto.candidaturas(id),
+  indicada_id text references diacerto.diaristas(id),
+  situacao text not null check (situacao in ('pendente', 'em_qualificacao', 'bonus_pago', 'nao_elegivel', 'nao_aprovada', 'expirada')),
+  motivo text not null default '' check (length(motivo) <= 300),
+  aprovada_em timestamptz,
+  prazo_ate timestamptz,
+  regras jsonb,
+  bonus integer not null default 0 check (bonus >= 0),
+  bonus_pago_em timestamptz,
+  criada_em timestamptz not null default now(),
+  atualizada_em timestamptz,
+  constraint indicacoes_profissionais_pagamento_check check (situacao <> 'bonus_pago' or (bonus > 0 and bonus_pago_em is not null)),
+  constraint indicacoes_profissionais_prazo_check check (situacao <> 'em_qualificacao' or (aprovada_em is not null and prazo_ate is not null))
+);
+create index indicacoes_profissionais_indicadora_idx on diacerto.indicacoes_profissionais (indicadora_id);
+create index candidaturas_cpf_idx on diacerto.candidaturas (cpf);

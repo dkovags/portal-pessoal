@@ -42,6 +42,20 @@
  */
 /**
  * Pedidos do titular de dados (RF16).
+ * @typedef {object} RepositorioCodigosDeIndicacao
+ * @property {(diaristaId:string)=>Promise<{codigo:string, diaristaId:string}|null>} porDiarista
+ * @property {(codigo:string)=>Promise<{codigo:string, diaristaId:string}|null>} porCodigo
+ * @property {(c:{codigo:string, diaristaId:string, criadoEm:Date})=>Promise<void>} salvar
+ */
+
+/**
+ * @typedef {object} RepositorioIndicacoesProfissionais
+ * @property {()=>Promise<any[]>} listar
+ * @property {(candidaturaId:string)=>Promise<any|null>} porCandidatura
+ * @property {(i:any)=>Promise<void>} salvar
+ */
+
+/**
  * @typedef {object} RepositorioRespostasDeAjuda
  * @property {()=>Promise<any[]>} listar
  * @property {(id:string)=>Promise<any|null>} obter
@@ -188,6 +202,8 @@
  * @property {(p:{autorizacao:string, repasseDiarista:number, motivo?:string, idempotencia?:string}) => Promise<void>} capturarComSplit
  *   idempotencia: o provedor real não repete uma captura com a mesma chave
  * @property {(p:{autorizacao:string, valor:number, motivo?:string}) => Promise<void>} estornar
+ * @property {(p:{diaristaId:string, valor:number, motivo:string, idempotencia:string}) => Promise<void>} transferirBonus
+ *   bônus de indicação pago pela plataforma à profissional (uma vez por indicação)
  */
 
 /** @typedef {{enviar:(m:{para:string, canal:'whatsapp'|'email', texto:string})=>Promise<void>}} Notificador */

@@ -40,6 +40,8 @@ test('aprovação exige tudo resolvido e cria a diarista com agenda', async () =
   await assert.rejects(casos.aprovarCandidatura('k2'), { codigo: 'PENDENCIAS' });
   await casos.atualizarCandidatura('k2', { verificacao: tudoOk });
   let c = await casos.registrarAceiteDaConduta('k2');
+  assert.deepEqual(c.pendencias, ['Informar o CPF.']);
+  c = await casos.atualizarCandidatura('k2', { cpf: '529.982.247-25' });
   assert.deepEqual(c.pendencias, []);
   const { diarista, candidatura } = await casos.aprovarCandidatura('k2');
   assert.equal(candidatura.status, 'aprovada');
@@ -69,7 +71,7 @@ test('preço abaixo do piso aparece como pendência', async () => {
 
 test('aprovação com e-mail libera o acesso da diarista', async () => {
   const { casos, infra } = montar();
-  await casos.atualizarCandidatura('k2', { email: 'Benedita@Gmail.com', verificacao: tudoOk });
+  await casos.atualizarCandidatura('k2', { email: 'Benedita@Gmail.com', cpf: '52998224725', verificacao: tudoOk });
   await casos.registrarAceiteDaConduta('k2');
   const { diarista, acesso } = await casos.aprovarCandidatura('k2');
   assert.equal(acesso.email, 'benedita@gmail.com');

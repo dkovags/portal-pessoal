@@ -80,7 +80,7 @@ test('cadastro: preferenciais seguem as regiões marcadas e vão para a profissi
     regioesPreferenciais: ['Asa Sul', 'Sudoeste', 'Cruzeiro', 'Noroeste'] }), { codigo: 'PREFERENCIAIS' });
   await casos.atualizarCandidatura('k2', { regioes: ['Asa Sul', 'Cruzeiro'] });
   assert.ok(!(await infra.candidaturas.obter('k2')).regioesPreferenciais.includes('Sudoeste'), 'região desmarcada sai das preferenciais');
-  await casos.atualizarCandidatura('k2', { regioesPreferenciais: ['Cruzeiro'], verificacao: { referencia_2: 'ok', conversa: 'ok' } });
+  await casos.atualizarCandidatura('k2', { regioesPreferenciais: ['Cruzeiro'], cpf: '52998224725', verificacao: { referencia_2: 'ok', conversa: 'ok' } });
   await casos.registrarAceiteDaConduta('k2');
   const { diarista } = await casos.aprovarCandidatura('k2');
   assert.deepEqual((await infra.diaristas.obter(diarista.id)).regioesPreferenciais, ['Cruzeiro']);

@@ -1,13 +1,13 @@
 // Adaptadores das portas sobre Postgres (schema diacerto), para rodar no servidor.
 // `db` = { consultar(sql, params) -> linhas, executar(sql, params) }.
 import {
-  diaristaDeLinha, linhaDeDiarista, atendimentoDeLinha, linhaDeAtendimento, pacoteDeLinha, linhaDePacote, parametroDeLinha, cupomDeLinha, linhaDeCupom, recorrenciaDeLinha, linhaDeRecorrencia, medidaDeLinha, linhaDeMedida, solicitacaoDeLinha, linhaDeSolicitacao, mensagemDeLinha, respostaDeAjudaDeLinha, linhaDeRespostaDeAjuda, duvidaDeLinha, linhaDeDuvida, linhaDeMensagem,
+  diaristaDeLinha, linhaDeDiarista, atendimentoDeLinha, linhaDeAtendimento, pacoteDeLinha, linhaDePacote, parametroDeLinha, cupomDeLinha, linhaDeCupom, recorrenciaDeLinha, linhaDeRecorrencia, medidaDeLinha, linhaDeMedida, solicitacaoDeLinha, linhaDeSolicitacao, mensagemDeLinha, respostaDeAjudaDeLinha, linhaDeRespostaDeAjuda, codigoDeIndicacaoDeLinha, linhaDeCodigoDeIndicacao, indicacaoDeLinha, linhaDeIndicacao, duvidaDeLinha, linhaDeDuvida, linhaDeMensagem,
   candidaturaDeLinha, linhaDeCandidatura, ocorrenciaDeLinha, linhaDeOcorrencia, chaveDia,
 } from '../mapeamento-sql.js';
 
 const linhaDeCliente = (c) => ({ id: c.id, nome: c.nome, endereco: c.endereco, regiao: c.regiao, celular: c.celular ?? null, imovel: c.imovel ?? null });
 
-const TABELAS = new Set(['diaristas', 'atendimentos', 'pacotes', 'candidaturas', 'ocorrencias', 'disponibilidade', 'eventos', 'clientes', 'perfis', 'cupons', 'recorrencias', 'medidas', 'solicitacoes_titular', 'mensagens', 'respostas_ajuda', 'duvidas']);
+const TABELAS = new Set(['diaristas', 'atendimentos', 'pacotes', 'candidaturas', 'ocorrencias', 'disponibilidade', 'eventos', 'clientes', 'perfis', 'cupons', 'recorrencias', 'medidas', 'solicitacoes_titular', 'mensagens', 'respostas_ajuda', 'duvidas', 'codigos_indicacao_profissional', 'indicacoes_profissionais']);
 const coluna = (c) => { if (!/^[a-z_]+$/.test(c)) throw new Error(`coluna inválida: ${c}`); return c; };
 
 function gravar(db, tabela, linha, chave = 'id') {
@@ -135,6 +135,16 @@ export function criarRepositoriosPostgres(db, relogio) {
       },
       async salvar(m) { await gravar(db, 'medidas', linhaDeMedida(m)); },
     },
+    codigosDeIndicacao: {
+      async porDiarista(id) { const [l] = await db.consultar('select * from diacerto.codigos_indicacao_profissional where diarista_id = $1', [id]); return l ? codigoDeIndicacaoDeLinha(l) : null; },
+      async porCodigo(codigo) { const [l] = await db.consultar('select * from diacerto.codigos_indicacao_profissional where codigo = $1', [codigo]); return l ? codigoDeIndicacaoDeLinha(l) : null; },
+      async salvar(c) { await gravar(db, 'codigos_indicacao_profissional', linhaDeCodigoDeIndicacao(c), 'codigo'); },
+    },
+    indicacoesProfissionais: {
+      async listar() { return (await db.consultar('select * from diacerto.indicacoes_profissionais')).map(indicacaoDeLinha); },
+      async porCandidatura(id) { const [l] = await db.consultar('select * from diacerto.indicacoes_profissionais where candidatura_id = $1', [id]); return l ? indicacaoDeLinha(l) : null; },
+      async salvar(i) { await gravar(db, 'indicacoes_profissionais', linhaDeIndicacao(i)); },
+    },
     respostasDeAjuda: {
       async listar() { return (await db.consultar('select * from diacerto.respostas_ajuda')).map(respostaDeAjudaDeLinha); },
       async obter(id) { const [l] = await db.consultar('select * from diacerto.respostas_ajuda where id = $1', [id]); return l ? respostaDeAjudaDeLinha(l) : null; },
@@ -257,6 +267,7 @@ export function servicosRegistrados(db) {
       async autorizar(p) { const autorizacao = `sim-${crypto.randomUUID()}`; await registrar('pagamento.autorizacao', { ...p, autorizacao }); return { autorizacao }; },
       async capturarComSplit(p) { await registrar('pagamento.captura', p); },
       async estornar(p) { await registrar('pagamento.estorno', p); },
+      async transferirBonus(p) { await registrar('pagamento.bonus', p); },
     },
     notificador: { async enviar(m) { await registrar('notificacao', m); } },
   };

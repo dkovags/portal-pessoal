@@ -18,8 +18,8 @@ export function reciboDoAtendimento(a, diaristaNome) {
   };
 }
 
-/** Lançamentos de dinheiro recebido pela profissional. */
-export function lancamentosDaDiarista(atendimentos) {
+/** Lançamentos de dinheiro recebido pela profissional (repasses, cancelamentos fora do prazo e bônus de indicação). */
+export function lancamentosDaDiarista(atendimentos, bonus = []) {
   const saida = [];
   for (const a of atendimentos) {
     if (a.repasse?.status === 'liberado') {
@@ -30,22 +30,26 @@ export function lancamentosDaDiarista(atendimentos) {
         servico: 0, comissao: 0, transporte: 0, valor: a.taxaCancelamento });
     }
   }
+  for (const b of bonus) {
+    if (b.situacao === 'bonus_pago' && b.bonus > 0) saida.push({ indicacaoId: b.id, data: new Date(b.bonusPagoEm), tipo: 'bonus_indicacao', servico: 0, comissao: 0, transporte: 0, valor: b.bonus });
+  }
   return saida.sort((x, y) => x.data - y.data);
 }
 
-export function extratoDoMes(atendimentos, mes) {
-  const itens = lancamentosDaDiarista(atendimentos).filter((l) => mesDe(l.data) === mes);
+export function extratoDoMes(atendimentos, mes, bonus = []) {
+  const itens = lancamentosDaDiarista(atendimentos, bonus).filter((l) => mesDe(l.data) === mes);
   return { mes, itens, total: itens.reduce((s, l) => s + l.valor, 0), comissao: itens.reduce((s, l) => s + l.comissao, 0) };
 }
 
-export function informeAnual(atendimentos, ano) {
-  const itens = lancamentosDaDiarista(atendimentos).filter((l) => l.data.getFullYear() === Number(ano));
+export function informeAnual(atendimentos, ano, bonus = []) {
+  const itens = lancamentosDaDiarista(atendimentos, bonus).filter((l) => l.data.getFullYear() === Number(ano));
   const meses = Array.from({ length: 12 }, (_, i) => {
     const doMes = itens.filter((l) => l.data.getMonth() === i);
     return { mes: i + 1, recebido: doMes.reduce((s, l) => s + l.valor, 0), atendimentos: doMes.filter((l) => l.tipo === 'repasse').length };
   });
   return { ano: Number(ano), meses, total: itens.reduce((s, l) => s + l.valor, 0), comissaoPaga: itens.reduce((s, l) => s + l.comissao, 0),
-    atendimentos: itens.filter((l) => l.tipo === 'repasse').length };
+    atendimentos: itens.filter((l) => l.tipo === 'repasse').length,
+    bonusIndicacao: itens.filter((l) => l.tipo === 'bonus_indicacao').reduce((s, l) => s + l.valor, 0) };
 }
 
 /** Receita da plataforma no mês (base para a nota fiscal do contador): atendimentos com repasse liberado. */
