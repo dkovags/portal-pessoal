@@ -429,15 +429,31 @@ function analisarComprovante(texto){
   // data: numérica ou por extenso ("28 de outubro de 2026", "October 28, 2026", "2026. november 12."); hospedagem usa a entrada (check-in)
   const anoTexto=(t.match(/\b20[2-4]\d\b/)||[])[0];const ano=y=>!y?(anoTexto?+anoTexto:new Date().getFullYear()):(y<100?2000+y:y);
   const MES='('+Object.keys(COMP_MESES).sort((a,b)=>b.length-a.length).join('|')+')\\.?(?![a-zà-ÿ])';
-  const cands=[];const add=(pos,y,mo,d)=>{if(y>=2000&&y<=2099&&mo>=1&&mo<=12&&d>=1&&d<=31)cands.push({pos,d:y+'-'+String(mo).padStart(2,'0')+'-'+String(d).padStart(2,'0')})};
+  const cands=[];const add=(pos,y,mo,d,fim,anoDado)=>{if(y>=2000&&y<=2099&&mo>=1&&mo<=12&&d>=1&&d<=31&&d<=new Date(Date.UTC(y,mo,0)).getUTCDate())cands.push({pos,fim:fim||pos,y,mo,dia:d,anoDado:!!anoDado,d:y+'-'+String(mo).padStart(2,'0')+'-'+String(d).padStart(2,'0')})};
   for(const m of t.matchAll(/(\d{4})[\/.-](\d{1,2})[\/.-](\d{1,2})|(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})/g)){
-    if(m[1])add(m.index,+m[1],+m[2],+m[3]);else{let d=+m[4],mo=+m[5];if(mo>12&&d<=12){const x=d;d=mo;mo=x}add(m.index,ano(+m[6]),mo,d)}}
+    if(m[1])add(m.index,+m[1],+m[2],+m[3],m.index+m[0].length,1);else{let d=+m[4],mo=+m[5];if(mo>12&&d<=12){const x=d;d=mo;mo=x}add(m.index,ano(+m[6]),mo,d,m.index+m[0].length,1)}}
   const tl=t.toLowerCase();
-  for(const m of tl.matchAll(new RegExp('(?<![\\d.,])(\\d{1,2})(?:º|\\.)?\\s*(?:de\\s+)?'+MES+'(?:\\s*(?:de\\s+|,\\s*)?(\\d{4}))?','g')))add(m.index,ano(m[3]&&+m[3]),COMP_MESES[m[2]],+m[1]);
-  for(const m of tl.matchAll(new RegExp(MES+'\\s+(\\d{1,2})(?:st|nd|rd|th)?,?\\s+(\\d{4})','g')))add(m.index,+m[3],COMP_MESES[m[1]],+m[2]);
-  for(const m of tl.matchAll(new RegExp('(\\d{4})\\.?\\s*'+MES+'\\s*(\\d{1,2})','g')))add(m.index,+m[1],COMP_MESES[m[2]],+m[3]);
+  for(const m of tl.matchAll(new RegExp('(?<![\\d.,])(\\d{1,2})(?:º|\\.)?\\s*(?:de\\s+)?'+MES+'(?:\\s*(?:de\\s+|,\\s*)?(\\d{4}))?','g')))add(m.index,ano(m[3]&&+m[3]),COMP_MESES[m[2]],+m[1],m.index+m[0].length,m[3]);
+  for(const m of tl.matchAll(new RegExp(MES+'\\s+(\\d{1,2})(?:st|nd|rd|th)?,?\\s+(\\d{4})','g')))add(m.index,+m[3],COMP_MESES[m[1]],+m[2],m.index+m[0].length,1);
+  for(const m of tl.matchAll(new RegExp('(\\d{4})\\.?\\s*'+MES+'\\s*(\\d{1,2})','g')))add(m.index,+m[1],COMP_MESES[m[2]],+m[3],m.index+m[0].length,1);
   cands.sort((a,b)=>a.pos-b.pos);let data=cands.length?cands[0].d:null;
-  if(cat==='hospedagem'){const ci=tl.search(/check-?\s?in|entrada|chegada|arrival|érkezés|llegada|arrivée/);if(ci>=0){const c=cands.find(x=>x.pos>ci&&x.pos<ci+400);if(c)data=c.d}}
+  // dia da semana impresso ao lado ("28 outubro, Quarta-feira") confere a data; se o OCR trocou o dia, ele é corrigido
+  const SEM=[[/domingo|sunday|vasárnap/,0],[/segunda|monday|lunes|hétfő/,1],[/ter[çc]a|tuesday|martes|kedd/,2],[/quarta|wednesday|mi[ée]rcoles|szerda/,3],[/quinta|thursday|jueves|csütörtök/,4],[/sexta|friday|viernes|péntek/,5],[/s[áa]bado|saturday|szombat/,6]];
+  const semana=c=>{const w=tl.slice(c.fim,c.fim+40);for(const[re,n]of SEM)if(re.test(w))return n;return null};
+  const dow=c=>new Date(Date.UTC(c.y,c.mo-1,c.dia)).getUTCDay();
+  const confere=c=>{const w=semana(c);if(w===null||w===dow(c))return c;
+    const ult=new Date(Date.UTC(c.y,c.mo,0)).getUTCDate(),dg=String(c.dia),ok=[];
+    for(let d=1;d<=ult;d++)if(new Date(Date.UTC(c.y,c.mo-1,d)).getUTCDay()===w&&(String(d).startsWith(dg)||String(d).endsWith(dg)))ok.push(d);
+    return ok.length===1?{...c,dia:ok[0],d:c.y+'-'+String(c.mo).padStart(2,'0')+'-'+String(ok[0]).padStart(2,'0'),corrigida:true}:{...c,ruim:true,w}};
+  const iso=dt=>dt.toISOString().slice(0,10);
+  if(cat==='hospedagem'){const ci=tl.search(/check-?\s?in|entrada|chegada|arrival|érkezés|llegada|arrivée/);
+    if(ci>=0){const perto=cands.filter(x=>x.pos>ci&&x.pos<ci+500).map(confere);const ent=perto[0],sai=perto[1];
+      const nm=tl.match(/(?:di[áa]rias|noites|nights|éjszaka)\D{0,25}?(\d{1,2})\b|(\d{1,2})\s*(?:di[áa]rias|noites|nights|éjszaka)/);const noites=nm?+(nm[1]||nm[2]):null;
+      if(ent&&!ent.ruim)data=ent.d;
+      else if(sai&&!sai.ruim&&noites){const dt=new Date(Date.UTC(sai.y,sai.mo-1,sai.dia-noites));if(!ent||dt.getUTCDay()===ent.w)data=iso(dt)}
+      else if(ent&&ent.ruim){const forte=cands.find(x=>x.anoDado&&x.mo===ent.mo&&new Date(Date.UTC(x.y,x.mo-1,x.dia)).getUTCDay()===ent.w);data=forte?forte.d:null}}}
+  // data que não confere com o dia da semana impresso: melhor deixar em branco do que lançar errado
+  if(data&&cat!=='hospedagem'){const c=cands.find(x=>x.d===data);if(c){const k=confere(c);data=k.ruim?null:k.d}}
   // estabelecimento: o nome do hotel, se for hospedagem; senão a primeira linha com palavras que não seja cabeçalho
   let desc='';
   if(cat==='hospedagem'){const h=t.match(/\b(Hotel|Hostel|Pousada|Riad|Aparthotel|Apartments?|Guest\s?house|Pension|Inn|Resort)\s+"([^"\n]{2,40})"/i)||t.match(/\b(Hotel|Hostel|Pousada|Riad|Aparthotel|Guest ?house|Pension|Resort) +((?:[A-ZÀ-Þ][\wÀ-ÿ'&-]* ?){1,4})/);
@@ -810,7 +826,7 @@ async function textoComprovante(fl){
     if(txt.replace(/\s/g,'').length>=40)return txt;
     // PDF escaneado: desenha as páginas e passa pelo OCR
     const T=await carregarTesseract();_wk=_wk||T.createWorker('por+eng');const w=await _wk;let o='';
-    for(let i=1;i<=Math.min(n,2);i++){const pg=await doc.getPage(i),vp=pg.getViewport({scale:2});const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;
+    for(let i=1;i<=Math.min(n,2);i++){const pg=await doc.getPage(i),vp=pg.getViewport({scale:3});const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;
       await pg.render({canvas:c,canvasContext:c.getContext('2d'),viewport:vp}).promise;o+=(await w.recognize(c)).data.text+'\n'}
     return o}
   return ocr(fl)}
@@ -910,7 +926,7 @@ function formDespesa(r,gidIni,pidIni){
       if(a.desc&&!$('#dDesc').value.trim()){$('#dDesc').value=a.desc;marca('#dDesc');feito.push('descrição')}else if(!a.desc)faltou.push('descrição');
       if(a.moeda&&eMoeda(a.moeda)){moeda.value=a.moeda;marca('#dMoeda');feito.push('moeda '+a.moeda)}else faltou.push('moeda');
       if(a.valor){$('#dValor').value=paraCampo(a.valor);marca('#dValor');feito.push('valor')}else faltou.push('valor');
-      if(a.data){$('#dData').value=a.data;marca('#dData');feito.push('data')}else faltou.push('data');
+      if(a.data){$('#dData').value=a.data;marca('#dData');feito.push('data '+a.data.split('-').reverse().join('/'))}else faltou.push('data');
       if(a.cat){$('#dCat').value=a.cat;marca('#dCat');feito.push('categoria')}
       resumo();
       st.textContent=fl.name+(fl.type==='application/pdf'?' (PDF)':'')+' · será guardado com a despesa';
