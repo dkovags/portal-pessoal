@@ -33,17 +33,18 @@ Divisão de despesas no estilo do Splitwise, publicada em `pessoal.kovags.com/sp
   iniciais (tipo `saldo`), agrupados por importação e com opção de excluir ou restaurar a importação inteira.
 - **Moedas:** todas as moedas ISO 4217 (lista do navegador, com nome em português), com as já usadas e as mais
   comuns no topo. Moedas sem centavos no padrão (HUF, JPY…) mostram os centavos quando o valor os tem.
-- **Cotação do Wise em tempo real:** sempre a compra da moeda pelo Wise, já com a tarifa ("Cotação Wise agora" na conversão,
-  com o valor preenchido). As cotações vêm de `https://kovags.com/api/cambio/wise.php` (repositório portal-kovags), que
+- **Cotação do Wise em tempo real:** câmbio comercial do Wise mais as tarifas e impostos dos prints ("Cotação Wise
+  agora" na conversão, com o valor preenchido). A cotação pública do Wise cobra tarifa padrão, maior que a da conta do
+  dono; por isso a tarifa vem dos prints. As cotações vêm de `https://kovags.com/api/cambio/wise.php` (repositório portal-kovags), que
   consulta a cotação pública do Wise, porque o Wise não aceita chamadas diretas do navegador.
-- **Relatório:** individual ou de todos, de um grupo ou de todos, em três partes: (1) câmbio de conversão de cada moeda:
-  compra no Wise via Pix do volume que troca de mãos, com tarifas e impostos (câmbio efetivo, como o VET); sem cotação do
-  Wise, ExchangeRate-API mais a tarifa média do Wise nas outras moedas do relatório; (2) a receber e a pagar de cada
-  pessoa, na moeda e convertido, com resumo; (3) na última página impressa, proposta de pagamento com o menor número de
-  transferências (maior devedor com maior credor) e o Pix de quem recebe. Moedas marcadas como "acertar na própria
-  moeda" são liquidadas nelas mesmas, sem conversão; só as demais são convertidas e acertadas por Pix. Quando o Wise
-  tem a taxa mas não vende a moeda (caso do AZN), usa a taxa do Wise; a tarifa estimada é a média ponderada das tarifas
-  do Wise no relatório. O cabeçalho mostra quem emitiu. Imprimir/PDF, CSV e relatórios guardados.
+- **Relatório:** individual ou de todos, de um grupo ou de todos, com o nome de quem emite, em três partes:
+  (1) câmbio de conversão de cada moeda = câmbio comercial do Wise em tempo real (ExchangeRate-API se o Wise não tiver a
+  moeda) acrescido das tarifas e impostos do Wise na compra com Pix, tirados dos prints do app do Wise (USD 4,004%,
+  EUR 3,974%, HUF 4,162%, GEL 4,934%; demais moedas: a média), editáveis no formulário e guardados nas preferências;
+  (2) a receber e a pagar de cada pessoa, na moeda e convertido, com resumo; (3) na última página impressa, proposta
+  de pagamento com o menor número de transferências, agrupada por devedor, com o Pix de quem recebe. Moedas marcadas
+  como "acertar na própria moeda" são liquidadas nelas mesmas; só as demais são convertidas e acertadas por Pix.
+  Imprimir/PDF, CSV e relatórios guardados. O botão "Cotação Wise agora" da conversão usa a mesma regra.
 - **Prints guardados:** prints da importação do Splitwise e da conversão ficam em `public.splitapp_imagens` (JPEG de até
   1080 px) e abrem na importação ou na despesa; dá para anexar prints a uma importação já feita.
 - **Vários usuários:** pessoas cadastradas com e-mail Google entram pelo Google e veem só os grupos de que participam

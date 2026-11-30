@@ -594,10 +594,11 @@ function convWidget(px,obter){
     if(!(o.valor>0)){res.innerHTML='<p class="aviso">Informe o valor primeiro: a cotação do Wise é a compra exata desse valor, com a tarifa.</p>';return}
     b.disabled=true;b.textContent='Consultando o Wise…';
     try{const[q]=await wiseCotar([{de:o.para,para:o.de,valor:o.valor/100,lado:'destino'}]);
-      if(!q||!q.ok||!q.valor_origem)throw new Error(q&&q.erro||'sem cotação');
-      const tot=Math.round(q.valor_origem*100),hora=new Date(q.criado).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'});
-      taxa.value=fmtTaxa(+(tot/o.valor).toFixed(6));W.totalFixo=tot;$('#'+px+'Tot').value=paraCampo(tot);W.origem='Wise';
-      W.detalhe='Compra de '+fmt(o.valor,o.de)+' no Wise: '+fmt(tot,o.para)+(q.tarifa!=null?', com tarifa de '+fmt(Math.round(q.tarifa*100),o.para):'')+' · '+hora;
+      if(!q||!q.ok||!q.taxa)throw new Error(q&&q.erro||'sem cotação');
+      // câmbio comercial do Wise em tempo real + a tarifa dos prints do Wise para a moeda comprada
+      const com=1/q.taxa,pc=tarifaPct(o.de),vet=com/(1-pc),tot=Math.round(o.valor*vet),hora=new Date(q.criado).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'});
+      taxa.value=fmtTaxa(+vet.toFixed(6));W.totalFixo=tot;$('#'+px+'Tot').value=paraCampo(tot);W.origem='Wise';
+      W.detalhe='Câmbio comercial do Wise 1 '+o.de+' = '+fmtTaxa(+com.toFixed(6))+' '+o.para+' + tarifas e impostos de '+fmtPct(pc)+' (prints do Wise) = '+fmt(tot,o.para)+' · '+hora;
       $('#'+px+'Origem').textContent='Origem: Wise. '+W.detalhe;atual()}
     catch(e){res.innerHTML='<p class="aviso">Não consegui a cotação do Wise agora ('+esc(e.message||'erro')+'). Tente de novo, envie o print ou use a Referência.</p>'}
     b.disabled=false;b.textContent='Cotação Wise agora'};
@@ -624,6 +625,12 @@ let _wk=null;
 async function ocr(f){if(window.__OCR_TESTE)return window.__OCR_TESTE(f);const T=await carregarTesseract();const partes=await prepararImagem(f);
   _wk=_wk||T.createWorker('por+eng');const w=await _wk;let txt='';for(const c of partes){const r=await w.recognize(c);txt+=r.data.text+'\n'}return txt}
 const CAMBIO_URL='https://kovags.com/api/cambio/wise.php';
+// tarifas e impostos do Wise na compra com Pix, tirados dos prints de 29/11/2026 (R$ 500,00 em cada moeda); editáveis no relatório
+const TARIFAS_PADRAO={USD:4.004,EUR:3.974,HUF:4.162,GEL:4.934};
+function tarifasAtuais(){const t=Object.assign({},TARIFAS_PADRAO,(D.cfg&&D.cfg.tarifas)||{});const vs=Object.entries(t).filter(([k])=>k!=='*').map(([,v])=>v);
+  if(t['*']==null)t['*']=+(vs.reduce((a,b)=>a+b,0)/(vs.length||1)).toFixed(3);return t}
+function tarifaPct(m){if(m==='BRL')return 0;const t=tarifasAtuais();return((m in t)?t[m]:t['*'])/100}
+const fmtPct=v=>(v*100).toLocaleString('pt-BR',{maximumFractionDigits:2})+'%';
 // cotações do Wise pelo kovags.com (o Wise não aceita chamadas diretas do navegador); até 40 por chamada
 async function wiseCotar(pedidos){if(window.__WISE_TESTE)return window.__WISE_TESTE(pedidos);const out=[];
   for(let i=0;i<pedidos.length;i+=40){const r=await fetch(CAMBIO_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pedidos:pedidos.slice(i,i+40)})});
@@ -870,6 +877,7 @@ function vRelatorio(gIni){
     '<div><label for="rPes">Pessoa</label><select id="rPes"></select></div></div>'+
     '<label for="rMoe">Consolidar em</label><select id="rMoe">'+opcoesMoeda(REL.moeda,moedasUsadas())+'</select>'+
     '<label>Acertar na própria moeda</label><div class="chips" id="rProp"></div><p class="small mute" style="margin:4px 0 0">As moedas marcadas são acertadas entre quem deve e quem recebe nelas, sem conversão. As demais são convertidas e acertadas em uma moeda só, por Pix.</p>'+
+    '<details id="rTarBox"><summary>Tarifas e impostos do Wise usados (dos seus prints)</summary><div id="rTar"></div></details>'+
     '<div class="acoes"><button class="btn" id="rGerar">Gerar relatório</button></div></div><div id="relRes" class="rel"></div>';
   const salvos=(D.relatorios||[]);
   if(salvos.length)h+='<div class="semimp"><h2>Relatórios guardados</h2><div class="lista">'+salvos.map((x,i)=>'<button class="item" data-rel="'+i+'"><span class="t"><b>'+esc(x.titulo)+'</b><small>'+new Date(x.em).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})+'</small></span></button>').join('')+'</div></div>';
@@ -880,7 +888,15 @@ function vRelatorio(gIni){
     const lista=[...ms].filter(m=>m!==$('#rMoe').value).sort();REL.proprias=REL.proprias.filter(m=>lista.includes(m));
     $('#rProp').innerHTML=lista.length?lista.map(m=>'<button type="button" class="chip" data-m="'+m+'" aria-pressed="'+REL.proprias.includes(m)+'">'+m+'</button>').join(''):'<span class="small mute">Nenhuma outra moeda neste recorte.</span>'};
   $('#rProp').onclick=e=>{const c=e.target.closest('.chip');if(!c)return;const m=c.dataset.m;REL.proprias=REL.proprias.includes(m)?REL.proprias.filter(x=>x!==m):[...REL.proprias,m];c.setAttribute('aria-pressed',REL.proprias.includes(m))};
-  pes();props();$('#rEsc').onchange=()=>{REL.escopo=$('#rEsc').value;pes();props()};
+  const tars=()=>{const t=tarifasAtuais(),C=calc(),ms=new Set(Object.keys(t).filter(k=>k!=='*'));for(const st of Object.values(C.ctx))for(const p in st.liq)for(const m in st.liq[p])if(st.liq[p][m]&&m!=='BRL')ms.add(m);
+    $('#rTar').innerHTML='<p class="small mute">Percentual sobre o valor pago em reais na compra com Pix (no print: tarifas e impostos ÷ valor enviado). Moedas em branco usam "Demais moedas".</p>'+
+      [...ms].sort().map(m=>'<div class="linha"><span class="nm">'+m+' <span class="small mute">'+esc(nomeMoeda(m))+'</span></span><input data-tm="'+m+'" inputmode="decimal" placeholder="'+String(t['*']).replace('.',',')+'" value="'+(((D.cfg.tarifas||{})[m]??TARIFAS_PADRAO[m])!=null?String((D.cfg.tarifas||{})[m]??TARIFAS_PADRAO[m]).replace('.',','):'')+'" aria-label="Tarifa '+m+' em %"> %</div>').join('')+
+      '<div class="linha"><span class="nm"><b>Demais moedas</b></span><input data-tm="*" inputmode="decimal" value="'+String(t['*']).replace('.',',')+'" aria-label="Tarifa das demais moedas em %"> %</div>'+
+      '<div class="acoes"><button type="button" class="btn sm alt" id="rTarPad">Voltar aos valores dos prints</button></div>';
+    $('#rTar').querySelectorAll('[data-tm]').forEach(i=>i.onchange=()=>{const v=lerNumero(i.value,true);D.cfg.tarifas=D.cfg.tarifas||{};
+      if(isFinite(v)&&v>=0&&v<50)D.cfg.tarifas[i.dataset.tm]=+v.toFixed(3);else delete D.cfg.tarifas[i.dataset.tm];salvar();tars();$('#rTarBox').open=true});
+    $('#rTarPad').onclick=()=>{delete D.cfg.tarifas;salvar();tars();$('#rTarBox').open=true}};
+  pes();props();tars();$('#rEsc').onchange=()=>{REL.escopo=$('#rEsc').value;pes();props()};
   $('#rPes').onchange=()=>REL.pessoa=$('#rPes').value;$('#rMoe').onchange=()=>{REL.moeda=$('#rMoe').value;props()};
   $('#rGerar').onclick=gerarRelatorio;
   main.querySelectorAll('[data-rel]').forEach(b=>b.onclick=()=>{const x=(D.relatorios||[])[+b.dataset.rel];if(x){$('#relRes').innerHTML=htmlRelatorio(x,true);ligarRelatorio(x,+b.dataset.rel);$('#relRes').scrollIntoView()}})}
@@ -909,20 +925,14 @@ async function gerarRelatorio(){
     const est=moedas.filter(m=>m!==T&&volume[m]>0);
     let qs=[];if(est.length){try{qs=await wiseCotar(est.map(m=>({de:T,para:m,valor:volume[m]/100,lado:'destino'})))}catch(e){qs=[]}}
     const cambio={};if(moedas.includes(T))cambio[T]={vet:1,fonte:'mesma moeda'};
-    est.forEach((m,k)=>{const q=qs[k];
-      if(q&&q.ok&&q.valor_origem){const custo=q.valor_origem*100;
-        cambio[m]={fonte:'Wise',vet:custo/volume[m],comercial:1/q.taxa,tarifa:q.tarifa!=null?Math.round(q.tarifa*100):null,tarifaPct:q.tarifa!=null?q.tarifa/q.valor_origem:null,
-          metodo:q.metodo,hora:q.criado,base:volume[m],custo:Math.round(custo)}}
-      else if(q&&q.ok&&q.taxa)cambio[m]={fonteTaxa:'Wise',comercial:1/q.taxa,hora:q.criado,base:volume[m],semPagamento:true};
-      else cambio[m]={erroWise:q&&q.erro||'sem resposta'}});
-    // tarifa estimada: total de tarifas dividido pelo total cotado no Wise neste relatório (média ponderada)
-    const reais=Object.values(cambio).filter(c=>c.fonte==='Wise'&&c.tarifa!=null);
-    const somaT=reais.reduce((a,c)=>a+c.tarifa,0),somaC=reais.reduce((a,c)=>a+c.custo,0);
-    const pctMedia=somaC?somaT/somaC:0.04;
-    for(const m of est){const c=cambio[m];if(c.vet)continue;
-      if(c.semPagamento){Object.assign(c,{fonte:'Wise (taxa) + tarifa estimada',tarifaPct:pctMedia,vet:c.comercial/(1-pctMedia),estimada:true});continue}
-      try{const r=await cotacaoER(m,T);Object.assign(c,{fonte:'ExchangeRate-API',comercial:r.taxa,tarifaPct:pctMedia,vet:r.taxa/(1-pctMedia),hora:r.hora,estimada:true,base:volume[m]})}
-      catch(e){c.fonte='sem cotação';c.vet=null}}
+    // câmbio comercial do Wise em tempo real; sem taxa do Wise, ExchangeRate-API. Nos dois casos, + tarifas e impostos dos prints do Wise
+    for(const[k,m]of est.entries()){const q=qs[k],pc=tarifaPct(m);let com=null,fonte,hora;
+      if(q&&q.ok&&q.taxa){com=1/q.taxa;fonte='Wise';hora=q.criado}
+      else{try{const r=await cotacaoER(m,T);com=r.taxa;fonte='ExchangeRate-API';hora=r.hora}catch(e){}}
+      if(com==null){cambio[m]={fonte:'sem cotação',vet:null,erroWise:q&&q.erro};continue}
+      const vet=com/(1-pc),custo=Math.round(volume[m]*vet);
+      cambio[m]={fonte,comercial:com,tarifaPct:pc,vet,hora,base:volume[m],custo,tarifa:Math.round(custo*pc),erroWise:fonte==='Wise'?null:(q&&q.erro)||'sem taxa no Wise'}}
+    const pctMedia=tarifasAtuais()['*']/100;
     // 2) saldos de cada pessoa na moeda e convertidos pelo câmbio da moeda
     let pessoas=REL.pessoa==='todos'?todos:[REL.pessoa];
     const ordem=a=>a===EU?'':nm(a);pessoas.sort((a,b)=>ordem(a).localeCompare(ordem(b),'pt-BR'));
@@ -955,12 +965,11 @@ function htmlRelatorio(R,guardado){
   const met={PIX:'Pix',BALANCE:'saldo Wise',BANK_TRANSFER:'transferência',PISP:'Open Finance',DEBIT:'débito',CARD:'cartão'};
   let h='<div class="card"><b style="font-size:18px">'+esc(R.titulo)+'</b><br><span class="small">Emitido por <b>'+esc(R.emissor?R.emissor.nome:'')+'</b>'+(R.emissor&&R.emissor.email&&R.emissor.email!==R.emissor.nome?' ('+esc(R.emissor.email)+')':'')+'</span><br><span class="small mute">Gerado em '+hora(R.em)+(guardado?' (guardado)':'')+' · '+esc(R.escopo)+(R.proprias&&R.proprias.length?' · acertadas na própria moeda: '+R.proprias.join(', '):'')+'</span></div>';
   // 1. câmbio
-  h+='<h2>1. Câmbio de conversão</h2><p class="small">Quanto custa, em '+T+', cada unidade da moeda comprada no Wise, já com as tarifas e os impostos (câmbio efetivo, como o VET do app do Wise). A cotação é a compra do volume da moeda que troca de mãos no recorte. Quando o Wise tem a taxa mas não oferece compra da moeda, usa-se a taxa do Wise; quando não tem nem a taxa, a do ExchangeRate-API. Nos dois casos, soma-se a tarifa média do Wise nas outras moedas deste relatório, ponderada pelos valores ('+pct(R.pctMedia)+').</p>';
+  h+='<h2>1. Câmbio de conversão</h2><p class="small">Quanto custa, em '+T+', cada unidade da moeda comprada no Wise, já com as tarifas e os impostos (câmbio efetivo, como o VET do app do Wise). Câmbio efetivo = câmbio comercial do Wise em tempo real (ou do ExchangeRate-API, se o Wise não tiver a moeda) acrescido das tarifas e impostos do Wise na compra com Pix, conforme os prints do app do Wise; moedas sem print usam a média ('+pct(R.pctMedia)+'). Os percentuais podem ser ajustados no formulário do relatório.</p>';
   const ms=R.moedas.filter(m=>m!==T);
   h+=ms.length?'<div class="rolar"><table class="tab"><thead><tr><th>Moeda</th><th>Comercial</th><th>Tarifas e impostos</th><th>Câmbio efetivo</th></tr></thead><tbody>'+
-    ms.map(m=>{const c=R.cambio[m]||{};return'<tr><td><b>'+m+'</b><br><span class="small mute">'+esc(nomeMoeda(m))+'</span></td><td>'+tx(c.comercial)+'</td><td>'+
-      (c.fonte==='Wise'?(c.tarifa!=null?fmt(c.tarifa,T)+'<br><span class="small mute">'+pct(c.tarifaPct)+' sobre '+fmt(c.custo,T)+'</span>':'–'):c.estimada?pct(c.tarifaPct)+'<br><span class="small mute">estimada</span>':'–')+'</td><td><b>'+(c.vet?'1 '+m+' = '+tx(c.vet)+' '+T:'–')+'</b><br><span class="small mute">'+
-      esc(c.fonte==='Wise'?'Wise'+(c.metodo?', '+(met[c.metodo]||c.metodo):'')+' · '+hora(c.hora):c.fonte==='ExchangeRate-API'?'ExchangeRate-API + tarifa média do Wise · '+hora(c.hora):c.fonte==='Wise (taxa) + tarifa estimada'?'Wise (só a taxa; sem compra disponível) + tarifa média · '+hora(c.hora):(c.fonte||''))+'</span>'+(c.erroWise&&c.fonte!=='Wise'?'<br><span class="small neg">Wise: '+esc(c.erroWise)+'</span>':'')+'</td></tr>'}).join('')+'</tbody></table></div>':'<p class="small mute">Todos os saldos já estão em '+T+'.</p>';
+    ms.map(m=>{const c=R.cambio[m]||{};return'<tr><td><b>'+m+'</b><br><span class="small mute">'+esc(nomeMoeda(m))+'</span></td><td>'+tx(c.comercial)+'<br><span class="small mute">'+esc(c.fonte||'')+(c.hora?' · '+hora(c.hora):'')+'</span></td><td>'+
+      (c.tarifaPct!=null?pct(c.tarifaPct)+'<br><span class="small mute">'+(c.tarifa!=null?fmt(c.tarifa,T)+' sobre '+fmt(c.custo,T):'')+'</span>':'–')+'</td><td><b>'+(c.vet?'1 '+m+' = '+tx(c.vet)+' '+T:'–')+'</b>'+(c.erroWise&&c.fonte!=='Wise'?'<br><span class="small neg">Wise: '+esc(c.erroWise)+'</span>':'')+'</td></tr>'}).join('')+'</tbody></table></div>':'<p class="small mute">Todos os saldos já estão em '+T+'.</p>';
   if(R.foraDoPlano.length)h+='<p class="aviso">Sem cotação para '+R.foraDoPlano.join(', ')+': esses saldos ficam fora dos totais e do plano de pagamento.</p>';
   if(!R.linhas.length)return h+'<div class="card mute">Ninguém tem saldo em aberto neste recorte.</div>'+botoesRel(guardado);
   // 2. a receber e a pagar
