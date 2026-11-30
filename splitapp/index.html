@@ -374,42 +374,74 @@ const COMP_NAO_TOTAL=/(sub\s*-?\s*total|subtotal|troco|change|cambio|desconto|di
 const COMP_CAT=[['alimentacao',/restaurant|restaurante|vendéglő|vendeglo|csárda|büfé|étkezde|restoran|ресторан|ristorante|bistro|brasserie|caf[eé]|coffee|bar\b|pub\b|pizz|burger|lanchonete|padaria|bakery|étterem|kávé|kafe|resto|food|mcdonald|kfc|starbucks|wolt|ifood/i],
   ['mercado',/supermerc|supermarket|market|mercado|spar\b|tesco|lidl|aldi|carrefour|auchan|penny|bravo|nikora|bazar|grocery|minimarket|pão de açúcar|marjane/i],
   ['transporte',/taxi|táxi|uber|bolt|yandex|metro|subway|train|trem|bus\b|ônibus|airline|airways|aeroporto|airport|flight|voo|ryanair|wizz|turkish|azal|gasolina|fuel|posto|parking|estacionamento|careem/i],
-  ['hospedagem',/hotel|hostel|booking\.com|airbnb|pousada|inn\b|guest\s*house|apartment|riad|szálloda/i],
+  ['hospedagem',/hotel|hostel|booking\.com|airbnb|pousada|inn\b|guest\s*house|apartment|riad|szálloda|check-?in|hóspede|diárias|acomodação/i],
   ['passeios',/museu|museum|múzeum|ticket|ingresso|tour\b|excurs|park\b|parque|theatre|teatro|cinema|entrada|admission/i],
   ['saude',/farm[aá]cia|pharma|drogaria|apteka|gyógyszer|hospital|clinic/i],
   ['compras',/shop|store|loja|boutique|mall|shopping|souvenir|zara|h&m|decathlon/i]];
+const COMP_MESES={jan:1,janeiro:1,january:1,enero:1,janvier:1,'január':1,fev:2,fevereiro:2,feb:2,february:2,febrero:2,'février':2,'február':2,mar:3,'março':3,march:3,marzo:3,mars:3,'március':3,
+  abr:4,abril:4,apr:4,april:4,avril:4,'április':4,mai:5,maio:5,may:5,mayo:5,'május':5,jun:6,junho:6,june:6,junio:6,juin:6,'június':6,jul:7,julho:7,july:7,julio:7,juillet:7,'július':7,
+  ago:8,agosto:8,aug:8,august:8,'août':8,augusztus:8,set:9,setembro:9,sep:9,sept:9,september:9,septiembre:9,septembre:9,szeptember:9,out:10,outubro:10,oct:10,october:10,octubre:10,octobre:10,okt:10,'október':10,
+  nov:11,novembro:11,november:11,noviembre:11,novembre:11,dez:12,dezembro:12,dec:12,december:12,diciembre:12,'décembre':12};
+const COMP_MARCA='R\\$|US\\$|U\\$|€|£|₾|₼|₺|¥|\\$|\\b(?:BRL|USD|EUR|GBP|HUF|GEL|AZN|MAD|TRY|CHF|JPY|CZK|PLN|ARS|CLP|UYU|Ft|DHS?|TL|Kč|zł)\\b';
 function analisarComprovante(texto){
-  const t=String(texto||'').replace(/\r/g,'');const linhas=t.split('\n').map(x=>x.trim()).filter(Boolean);
+  const t=String(texto||'').replace(/\r/g,'').replace(/[“”„]/g,'"');const linhas=t.split('\n').map(x=>x.trim()).filter(Boolean);
   const NUM=/(\d{1,3}(?:[.,\s]\d{3})+(?:[.,]\d{1,2})?(?!\d)|\d+[.,]\d{1,2}(?!\d)|\d+(?![\d.,]))/g;
-  const nums=l=>[...l.replace(/\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4}|\d{4}[\/.-]\d{1,2}[\/.-]\d{1,2}|\d{1,2}:\d{2}(?::\d{2})?/g,' ').matchAll(NUM)].map(m=>lerNumero(m[1].replace(/\s/g,'')))
-    .filter(v=>isFinite(v)&&v>0&&v<1e8);
-  // total: última linha com palavra de total (que não seja subtotal, troco, imposto…); valor na mesma linha ou na seguinte
-  let valor=null,linhaTotal=-1;
-  for(let i=0;i<linhas.length;i++){const l=linhas[i];if(!COMP_TOTAL.test(l)||COMP_NAO_TOTAL.test(l))continue;
-    let ns=nums(l);if(!ns.length&&linhas[i+1])ns=nums(linhas[i+1]);if(ns.length){valor=ns[ns.length-1];linhaTotal=i}}
-  if(valor==null){const todos=linhas.flatMap(nums).filter(v=>v%1!==0||v>=1);if(todos.length)valor=Math.max(...todos)}
+  const semDatas=l=>l.replace(/\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4}|\d{4}[\/.-]\d{1,2}[\/.-]\d{1,2}|\d{1,2}:\d{2}(?::\d{2})?|\+\d[\d\s-]{6,}/g,' ');
+  const nums=l=>[...semDatas(l).matchAll(NUM)].map(m=>lerNumero(m[1].replace(/\s/g,''))).filter(v=>isFinite(v)&&v>0&&v<1e8);
+  const qualMoeda=mk=>{for(const[re,m]of COMP_MOEDA){re.lastIndex=0;if(re.test(mk)){re.lastIndex=0;return m}}return null};
+  // valores com moeda escrita junto ("R$ 929,23", "GEL 433,50", "13 552 Ft"): são os mais confiáveis
+  const NDIN='(\\d{1,3}(?:[ .,]\\d{3})+(?:[.,]\\d{1,2})?(?!\\d)|\\d+(?:[.,]\\d{1,2})?(?![\\d]))';
+  const reDin=new RegExp('('+COMP_MARCA+')\\s?'+NDIN+'|'+NDIN+'\\s?('+COMP_MARCA+')','g');
+  const dinheiro=[];linhas.forEach((l,i)=>{for(const m of semDatas(l).matchAll(reDin)){const n=(m[2]||m[3]||'').replace(/\s/g,'');const v=lerNumero(n),mo=qualMoeda(m[1]||m[4]);
+    if(isFinite(v)&&v>0&&mo)dinheiro.push({i,v,mo})}});
+  const RUIDO=/imposto|taxas?\b|tax(?!i)|inclui|includ|cancel|desconto|discount|troco|change\b|gorjeta|tip\b|estimativa|estimate|caução|deposit/i;
+  let valor=null,moedaValor=null,linhaTotal=-1;
+  // 1) o que de fato será pago na moeda local (Booking, Airbnb, hotéis): "Na moeda da acomodação: GEL 433,50"
+  const LOCAL=/moeda\s+(da\s+acomoda|local|do\s+hotel|da\s+propriedade)|property'?s?\s+currency|local\s+currency|currency\s+of\s+the\s+property|en\s+moneda\s+local|devise\s+locale|helyi\s+pénznem/i;
+  for(const d of dinheiro)if(LOCAL.test(linhas[d.i])){valor=d.v;moedaValor=d.mo;linhaTotal=d.i}
+  // 2) linha de total (não subtotal, imposto, cancelamento…): número na linha ou valor com moeda logo abaixo
+  if(valor==null)for(let i=0;i<linhas.length;i++){const l=linhas[i];if(!COMP_TOTAL.test(l)||COMP_NAO_TOTAL.test(l)||RUIDO.test(l))continue;
+    const dl=dinheiro.filter(d=>d.i===i);let ns=nums(l);
+    if(dl.length){valor=dl[dl.length-1].v;moedaValor=dl[dl.length-1].mo;linhaTotal=i;continue}
+    if(ns.length){valor=ns[ns.length-1];moedaValor=null;linhaTotal=i;continue}
+    if(linhas[i+1]&&!RUIDO.test(linhas[i+1])&&nums(linhas[i+1]).length&&!/[A-Za-zÀ-ÿ]{4,}/.test(linhas[i+1].replace(new RegExp(COMP_MARCA,'g'),''))){ns=nums(linhas[i+1]);valor=ns[ns.length-1];moedaValor=null;linhaTotal=i;continue}
+    const prox=dinheiro.find(d=>d.i>i&&d.i<=i+40&&!RUIDO.test(linhas[d.i]));if(prox){valor=prox.v;moedaValor=prox.mo;linhaTotal=prox.i}}
+  // 3) sem total: o maior valor com moeda; em último caso, o maior número com centavos
+  if(valor==null){const ok=dinheiro.filter(d=>!RUIDO.test(linhas[d.i]));if(ok.length){const d=ok.reduce((a,b)=>b.v>a.v?b:a);valor=d.v;moedaValor=d.mo;linhaTotal=d.i}}
+  if(valor==null){const todos=linhas.flatMap(l=>RUIDO.test(l)?[]:nums(l)).filter(v=>v%1!==0);if(todos.length)valor=Math.max(...todos)}
   // símbolo de moeda lido como algarismo ("₼10.00" vira "0110.00"): se o total termina com a soma dos itens, vale a soma
-  if(valor!=null&&linhaTotal>0){const itens=linhas.slice(0,linhaTotal).filter(l=>!COMP_TOTAL.test(l)).map(l=>{const ns=nums(l);return ns.length?ns[ns.length-1]:0});
+  if(valor!=null&&linhaTotal>0&&!moedaValor){const itens=linhas.slice(0,linhaTotal).filter(l=>!COMP_TOTAL.test(l)).map(l=>{const ns=nums(l);return ns.length?ns[ns.length-1]:0});
     const soma=Math.round(itens.reduce((a,b)=>a+b,0)*100)/100,cents=x=>String(Math.round(x*100));
     if(soma>0&&Math.abs(soma-valor)>0.005&&cents(valor).length>cents(soma).length&&cents(valor).endsWith(cents(soma)))valor=soma}
-  // moeda: a mais citada, com peso para a linha do total
-  const cont={};const conta=(txt,peso)=>{for(const[re,m]of COMP_MOEDA){const n=(txt.match(re)||[]).length;if(n)cont[m]=(cont[m]||0)+n*peso}};
-  conta(t,1);if(linhaTotal>=0)conta(linhas[linhaTotal]+' '+(linhas[linhaTotal+1]||''),5);
-  let moeda=Object.keys(cont).sort((a,b)=>cont[b]-cont[a])[0]||null;
+  // moeda: a do valor; se não houver, a mais citada, com peso para a linha do total
+  let moeda=moedaValor;
+  if(!moeda){const cont={};const conta=(txt,peso)=>{for(const[re,m]of COMP_MOEDA){re.lastIndex=0;const n=(txt.match(re)||[]).length;if(n)cont[m]=(cont[m]||0)+n*peso}};
+    conta(t,1);if(linhaTotal>=0)conta(linhas[linhaTotal]+' '+(linhas[linhaTotal+1]||''),5);moeda=Object.keys(cont).sort((a,b)=>cont[b]-cont[a])[0]||null}
   // sem moeda legível: pela cidade ou país impressos no recibo
-  if(!moeda){const LUGAR=[[/baku|bak[ıi]|azerbai|azərbaycan/i,'AZN'],[/tbilisi|tiflis|batumi|kutaisi|georgia|sakartvelo|საქართველო/i,'GEL'],[/budapest|hungary|magyarorsz/i,'HUF'],
-      [/marrakech|marrakesh|casablanca|fes|fès|rabat|tanger|morocco|maroc/i,'MAD'],[/istanbul|türkiye|turkey/i,'TRY'],[/brasil|brazil|SP|RJ|DF|cnpj/i,'BRL']];
+  if(!moeda){const LUGAR=[[/baku|bak[ıi]|azerbai|azərbaycan/i,'AZN'],[/tbilisi|tiflis|batumi|kutaisi|georgia|geórgia|sakartvelo|საქართველო/i,'GEL'],[/budapest|hungary|magyarorsz/i,'HUF'],
+      [/marrakech|marrakesh|casablanca|fes|fès|rabat|tanger|morocco|maroc/i,'MAD'],[/istanbul|türkiye|turkey/i,'TRY'],[/brasil|brazil|SP|RJ|DF|cnpj/i,'BRL']];
     for(const[re,m]of LUGAR)if(re.test(t)){moeda=m;break}}
-  // data
-  let data=null;const ano=y=>y<100?2000+y:y;
+  // categoria: a mais citada no texto
+  let cat=null,melhor=0;for(const[k,re]of COMP_CAT){const n=(t.match(new RegExp(re.source,'gi'))||[]).length;if(n>melhor){melhor=n;cat=k}}
+  // data: numérica ou por extenso ("28 de outubro de 2026", "October 28, 2026", "2026. november 12."); hospedagem usa a entrada (check-in)
+  const anoTexto=(t.match(/\b20[2-4]\d\b/)||[])[0];const ano=y=>!y?(anoTexto?+anoTexto:new Date().getFullYear()):(y<100?2000+y:y);
+  const MES='('+Object.keys(COMP_MESES).sort((a,b)=>b.length-a.length).join('|')+')\\.?(?![a-zà-ÿ])';
+  const cands=[];const add=(pos,y,mo,d)=>{if(y>=2000&&y<=2099&&mo>=1&&mo<=12&&d>=1&&d<=31)cands.push({pos,d:y+'-'+String(mo).padStart(2,'0')+'-'+String(d).padStart(2,'0')})};
   for(const m of t.matchAll(/(\d{4})[\/.-](\d{1,2})[\/.-](\d{1,2})|(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})/g)){
-    let y,mo,d;if(m[1]){y=+m[1];mo=+m[2];d=+m[3]}else{d=+m[4];mo=+m[5];y=ano(+m[6]);if(mo>12&&d<=12){const x=d;d=mo;mo=x}}
-    if(y>=2000&&y<=2099&&mo>=1&&mo<=12&&d>=1&&d<=31){data=y+'-'+String(mo).padStart(2,'0')+'-'+String(d).padStart(2,'0');break}}
-  // estabelecimento: primeira linha com palavras, que não seja cabeçalho fiscal
-  const CAB=/confirma|booking\s+(confirm|details)|reserva|cnpj|cpf|nif|nipc|adószám|vöen|vat\s*(no|nr|id)|tax\s*id|nota\s*fiscal|cupom|receipt|recibo|invoice|fatura|factura|nyugta|számla|qəbz|documento|extrato|www\.|http|tel[:.]|fone|phone|rua\b|av\.|street|utca|address|endereço|^\W*$/i;
-  let desc='';for(const l of linhas.slice(0,8)){const letras=(l.match(/[A-Za-zÀ-ÿႠ-ჿЀ-ӿ]/g)||[]).length;if(letras>=3&&letras/l.length>.5&&!CAB.test(l)){desc=l.replace(/\s{2,}/g,' ').slice(0,48);break}}
+    if(m[1])add(m.index,+m[1],+m[2],+m[3]);else{let d=+m[4],mo=+m[5];if(mo>12&&d<=12){const x=d;d=mo;mo=x}add(m.index,ano(+m[6]),mo,d)}}
+  const tl=t.toLowerCase();
+  for(const m of tl.matchAll(new RegExp('(?<![\\d.,])(\\d{1,2})(?:º|\\.)?\\s*(?:de\\s+)?'+MES+'(?:\\s*(?:de\\s+|,\\s*)?(\\d{4}))?','g')))add(m.index,ano(m[3]&&+m[3]),COMP_MESES[m[2]],+m[1]);
+  for(const m of tl.matchAll(new RegExp(MES+'\\s+(\\d{1,2})(?:st|nd|rd|th)?,?\\s+(\\d{4})','g')))add(m.index,+m[3],COMP_MESES[m[1]],+m[2]);
+  for(const m of tl.matchAll(new RegExp('(\\d{4})\\.?\\s*'+MES+'\\s*(\\d{1,2})','g')))add(m.index,+m[1],COMP_MESES[m[2]],+m[3]);
+  cands.sort((a,b)=>a.pos-b.pos);let data=cands.length?cands[0].d:null;
+  if(cat==='hospedagem'){const ci=tl.search(/check-?\s?in|entrada|chegada|arrival|érkezés|llegada|arrivée/);if(ci>=0){const c=cands.find(x=>x.pos>ci&&x.pos<ci+400);if(c)data=c.d}}
+  // estabelecimento: o nome do hotel, se for hospedagem; senão a primeira linha com palavras que não seja cabeçalho
+  let desc='';
+  if(cat==='hospedagem'){const h=t.match(/\b(Hotel|Hostel|Pousada|Riad|Aparthotel|Apartments?|Guest\s?house|Pension|Inn|Resort)\s+"([^"\n]{2,40})"/i)||t.match(/\b(Hotel|Hostel|Pousada|Riad|Aparthotel|Guest ?house|Pension|Resort) +((?:[A-ZÀ-Þ][\wÀ-ÿ'&-]* ?){1,4})/);
+    if(h)desc=(h[1][0].toUpperCase()+h[1].slice(1).toLowerCase()+' '+h[2].trim().replace(/\s+[A-ZÀ-Þ]{4,}$/,'')).trim()}
+  const CAB=/confirma|booking|reserva|c[óo]digo|\bpin\b|n[úu]mero|cnpj|cpf|nif|nipc|adószám|vöen|vat\s*(no|nr|id)|tax\s*id|nota\s*fiscal|cupom|receipt|recibo|invoice|fatura|factura|nyugta|számla|qəbz|documento|extrato|www\.|http|tel[:.]|fone|phone|rua\b|av\.|street|utca|address|endereço|^\W*$/i;
+  if(!desc)for(const l of linhas.slice(0,8)){const letras=(l.match(/[A-Za-zÀ-ÿႠ-ჿЀ-ӿ]/g)||[]).length;if(letras>=3&&letras/l.length>.5&&!CAB.test(l)){desc=l.replace(/\s{2,}/g,' ').slice(0,48);break}}
   if(desc&&desc===desc.toUpperCase())desc=desc.toLowerCase().replace(/(^|\s)\S/g,c=>c.toUpperCase());
-  let cat=null;for(const[k,re]of COMP_CAT)if(re.test(t)){cat=k;break}
   return{valor:valor!=null?Math.round(valor*100):null,moeda,data,desc,cat}}
 
 if(typeof module!=='undefined')module.exports={analisarComprovante,lerNumero,proporcional,calcularPartes,estadoContexto,analisarPrint,efetivo,lerSplitwise,juntarSplitwise,normNome};
@@ -764,7 +796,7 @@ async function textoComprovante(fl){
     // PDF escaneado: desenha as páginas e passa pelo OCR
     const T=await carregarTesseract();_wk=_wk||T.createWorker('por+eng');const w=await _wk;let o='';
     for(let i=1;i<=Math.min(n,2);i++){const pg=await doc.getPage(i),vp=pg.getViewport({scale:2});const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;
-      await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;o+=(await w.recognize(c)).data.text+'\n'}
+      await pg.render({canvas:c,canvasContext:c.getContext('2d'),viewport:vp}).promise;o+=(await w.recognize(c)).data.text+'\n'}
     return o}
   return ocr(fl)}
 // guarda o comprovante: foto comprimida; PDF como PDF (se muito grande, a 1ª página como imagem)
@@ -774,7 +806,7 @@ async function guardarArquivo(fl,grupo){
   const dados=await new Promise((ok,er)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=er;r.readAsDataURL(fl)});
   if(dados.length<=1500000){const id=await REM.salvarImagem({tipo:'comprovante',grupo:grupo||null,nome:fl.name.slice(0,120),mime:'application/pdf',largura:null,altura:null,dados});return{id,nome:fl.name,mime:'application/pdf'}}
   const{doc}=await paginasPdf(fl,1);const pg=await doc.getPage(1),vp=pg.getViewport({scale:1.6});const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;
-  await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;
+  await pg.render({canvas:c,canvasContext:c.getContext('2d'),viewport:vp}).promise;
   const blob=await new Promise(ok=>c.toBlob(ok,'image/jpeg',.82));const id=await guardarImagem(new File([blob],fl.name+'.jpg',{type:'image/jpeg'}),'comprovante',grupo);
   return{id,nome:fl.name+' (1ª página)',mime:'image/jpeg'}}
 function verAnexo(a,voltar){if(!a)return;
