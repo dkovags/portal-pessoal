@@ -1269,7 +1269,9 @@ else{
   let c=null;try{c=await db.carregar()}catch(e){}
   if(!c){gmsg.textContent='Não consegui carregar os dados. Tente sair e entrar de novo.';gbtn.hidden=false;gbtn.disabled=false}
   else if(!admin&&!c.pessoas.some(p=>(p.email||'').toLowerCase()===email)){await client.auth.signOut().catch(()=>{});pedirLogin('A conta '+email+' não está cadastrada no SplitApp. Peça para quem te convidou cadastrar este e-mail.')}
-  else{try{if(window.registrar)window.registrar('entrou no SplitApp',{usuario:email})}catch(e){}abrirApp(db,{email,uid,admin},c)}
+  else{// registro de acessos com o JWT do Neon Auth, para o servidor conferir o e-mail (sem JWT, registra como não verificado)
+      (async()=>{let t=(sessao.session&&sessao.session.token)||'';if(t.split('.').length!==3){try{const r=await fetch('https://ep-little-poetry-b6g84hgd.neonauth.c-2.sa-east-1.aws.neon.tech/neondb/auth/token',{credentials:'include'});const j=await r.json();t=(j&&j.token)||''}catch(e){t=''}}
+        try{if(window.registrar)window.registrar('entrou no SplitApp',{usuario:email,token_neon:t})}catch(e){}})();abrirApp(db,{email,uid,admin},c)}
 }
 }
 </script>
