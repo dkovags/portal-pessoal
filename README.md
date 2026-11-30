@@ -24,7 +24,7 @@ Divisão de despesas no estilo do Splitwise, publicada em `pessoal.kovags.com/sp
   ou igual com ajustes; acertos (pagamentos); saldos por pessoa e por grupo, com opção de simplificar dívidas;
   várias moedas; despesas recorrentes; comentários; exclusão com restauração; histórico; busca; resumo por categoria;
   exportação em CSV.
-- **Conversão pelo print:** numa despesa, num acerto ou na conversão dos saldos de um grupo, o print da conversão
+- **Conversão pelo print:** numa despesa ou num acerto, o print da conversão
   (Wise, banco, cartão) é lido no próprio navegador com Tesseract.js. O app oferece a taxa efetiva (valor pago ÷ valor
   recebido, já com tarifas) e o câmbio escrito no print; também aceita taxa digitada ou cotação de referência (BCE).
 - **Importar do Splitwise:** lê os prints da tela Saldos de um grupo (pode ser print com rolagem; imagens altas são
@@ -54,6 +54,8 @@ Divisão de despesas no estilo do Splitwise, publicada em `pessoal.kovags.com/sp
   Depois de consolidado, só o dono (administrador) mexe: "Reabrir saldo calculado" desfaz a consolidação (a anterior fica
   em `consolidacoesAnteriores` e no histórico); quem criou o grupo volta a poder consolidar quando o grupo está aberto
   ou com a consolidação desatualizada.
+- **Converter saldos:** removido da tela (a consolidação e o relatório cobrem o uso); conversões antigas (`tipo: conv`)
+  continuam valendo nos cálculos.
 - **Prints guardados:** prints da importação do Splitwise e da conversão ficam em `public.splitapp_imagens` (JPEG de até
   1080 px) e abrem na importação ou na despesa; dá para anexar prints a uma importação já feita.
 - **Vários usuários:** pessoas cadastradas com e-mail Google entram pelo Google e veem só os grupos de que participam
