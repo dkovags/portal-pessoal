@@ -49,6 +49,8 @@ Divisão de despesas no estilo do Splitwise, publicada em `pessoal.kovags.com/sp
   regra do relatório) e o congela no grupo (`consolidacao`: data e hora, quem, moeda, câmbio e uma assinatura dos
   lançamentos). Relatórios de grupos consolidados usam esse câmbio e saem como CÁLCULO DEFINITIVO; sem consolidação, ou
   se houver lançamento, alteração ou exclusão depois dela (a assinatura muda), saem como CÁLCULO PROVISÓRIO, com aviso.
+  Relatório provisório sempre usa o câmbio corrente em tudo, inclusive nos grupos consolidados do recorte; relatório
+  provisório guardado é recalculado com o câmbio corrente ao ser aberto. Só o definitivo mantém o câmbio congelado.
 - **Prints guardados:** prints da importação do Splitwise e da conversão ficam em `public.splitapp_imagens` (JPEG de até
   1080 px) e abrem na importação ou na despesa; dá para anexar prints a uma importação já feita.
 - **Vários usuários:** pessoas cadastradas com e-mail Google entram pelo Google e veem só os grupos de que participam
