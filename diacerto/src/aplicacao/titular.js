@@ -76,7 +76,11 @@ export function criarCasosDeTitular(dep) {
       return { ...base, cadastro, avaliacoesRecebidas: avaliacoes,
         // dados de clientes são de terceiros: ficam de fora, menos o que é dela (datas, valores, tarefas)
         atendimentos: ats.map(({ clienteId, codigoConfirmacao, autorizacao, ...a }) => a),
-        bloqueios: dep.bloqueios ? (await dep.bloqueios.daDiarista(pessoa.id)).length : 0 };
+        bloqueios: dep.bloqueios ? (await dep.bloqueios.daDiarista(pessoa.id)).length : 0,
+        // indicações feitas por ela: só a situação e o bônus (os dados da indicada são dela)
+        codigoDeIndicacao: dep.codigosDeIndicacao ? (await dep.codigosDeIndicacao.porDiarista(pessoa.id))?.codigo ?? null : null,
+        indicacoesFeitas: dep.indicacoesProfissionais ? (await dep.indicacoesProfissionais.listar()).filter((i) => i.indicadoraId === pessoa.id)
+          .map(({ situacao, criadaEm, bonus, bonusPagoEm }) => ({ situacao, criadaEm, bonus, bonusPagoEm })) : [] };
     },
 
     /** O cliente corrige o próprio cadastro; o novo endereço vale para os atendimentos que ainda não começaram. */

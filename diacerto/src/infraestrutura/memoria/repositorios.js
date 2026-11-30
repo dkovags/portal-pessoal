@@ -207,6 +207,26 @@ export function repositorioSolicitacoesEmMemoria() {
   };
 }
 
+/** @returns {import('../../aplicacao/portas.js').RepositorioCodigosDeIndicacao} */
+export function repositorioCodigosDeIndicacaoEmMemoria() {
+  const dados = new Map();
+  return {
+    async porDiarista(id) { const c = [...dados.values()].find((x) => x.diaristaId === id); return c ? clonar(c) : null; },
+    async porCodigo(codigo) { return dados.has(codigo) ? clonar(dados.get(codigo)) : null; },
+    async salvar(c) { dados.set(c.codigo, clonar(c)); },
+  };
+}
+
+/** @returns {import('../../aplicacao/portas.js').RepositorioIndicacoesProfissionais} */
+export function repositorioIndicacoesProfissionaisEmMemoria() {
+  const dados = new Map();
+  return {
+    async listar() { return [...dados.values()].map(clonar); },
+    async porCandidatura(id) { const i = [...dados.values()].find((x) => x.candidaturaId === id); return i ? clonar(i) : null; },
+    async salvar(i) { dados.set(i.id, clonar(i)); },
+  };
+}
+
 /** @returns {import('../../aplicacao/portas.js').RepositorioRespostasDeAjuda} */
 export function repositorioRespostasDeAjudaEmMemoria(iniciais = []) {
   const dados = new Map(iniciais.map((r) => [r.id, clonar(r)]));

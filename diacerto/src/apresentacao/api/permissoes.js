@@ -98,6 +98,8 @@ const REGRAS = {
     enviarMensagem: ([p = {}], perfil) => [{ atendimentoId: p.atendimentoId, texto: p.texto, pessoa: { tipo: 'diarista', id: perfil.diaristaId } }],
     mensagensNaoLidas: (_, perfil) => [{ pessoa: { tipo: 'diarista', id: perfil.diaristaId } }],
     extratoDeRepasses: ([p = {}], perfil) => [{ mes: p.mes, diaristaId: perfil.diaristaId }],
+    minhasIndicacoes: (_, perfil) => [{ diaristaId: perfil.diaristaId }],
+    meuCodigoDeIndicacaoProfissional: (_, perfil) => [{ diaristaId: perfil.diaristaId }],
     informeAnualDaDiarista: ([p = {}], perfil) => [{ ano: p.ano, diaristaId: perfil.diaristaId }],
     minhaRestricao: (_, perfil) => [{ pessoa: { tipo: 'diarista', id: perfil.diaristaId } }],
     manifestarMedida: ([p = {}], perfil) => [{ medidaId: p.medidaId, texto: p.texto, pessoa: { tipo: 'diarista', id: perfil.diaristaId } }],

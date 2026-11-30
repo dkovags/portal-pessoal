@@ -6,8 +6,9 @@ import { chaveDia } from '../../aplicacao/datas.js';
 import { DIAS_DA_SEMANA } from '../../dominio/index.js';
 import { blocoMedidas, ligarMedidas } from './medidas.js';
 import { camposTransportePorRegiao, lerTransportePorRegiao } from './transporte-regiao.js';
+import { blocoIndicacoes, ligarIndicacoes } from './indicacoes-diarista.js';
 
-const ABAS = [['pedidos', 'Pedidos'], ['agenda', 'Agenda'], ['recebimentos', 'Ganhos'], ['precos', 'Preços']];
+const ABAS = [['pedidos', 'Pedidos'], ['agenda', 'Agenda'], ['recebimentos', 'Ganhos'], ['precos', 'Preços'], ['indicacoes', 'Indicações']];
 
 export async function telaDiarista(ctx, rota) {
   const aba = rota.params[0] ?? 'pedidos';
@@ -18,6 +19,7 @@ export async function telaDiarista(ctx, rota) {
   const e = ctx.estado('diarista', { codigos: {}, erro: '', okPrecos: '', okAvaliacao: '', okPreferencias: '', cancelar: null, ok: '' });
   const pendentesAval = aba === 'pedidos' ? await ctx.casos.pendentesDeAvaliacao({ diaristaId: id }) : [];
   const naoLidas = aba === 'pedidos' ? await ctx.casos.mensagensNaoLidas({ pessoa }) : {};
+  const indicacoes = aba === 'indicacoes' ? await ctx.casos.minhasIndicacoes({ diaristaId: id }) : null;
   const mensagens = (a) => html`<a class="link-forte pequeno" href="#/conversa/${a.id}">Mensagens com o cliente${naoLidas[a.id] ? ` (${naoLidas[a.id]} nova${naoLidas[a.id] > 1 ? 's' : ''})` : ''}</a>`;
   const primeiro = painel.diarista.nome.split(' ')[0];
   const abaixoDoPiso = painel.diarista.precos.diaria < painel.piso.diaria || painel.diarista.precos.meiaDiaria < painel.piso.meiaDiaria;
@@ -28,6 +30,7 @@ export async function telaDiarista(ctx, rota) {
     : html`<span class="mudo mini">Endereço indisponível. Fale com o suporte.</span>`);
 
   const conteudo = {
+    indicacoes: () => blocoIndicacoes(indicacoes, e.okIndicacao),
     pedidos: () => html`
       ${blocoMedidas(medidas, restricao, ctx.agora())}
       ${e.ok ? html`<p class="ok" role="status">${e.ok}</p>` : ''}
@@ -206,6 +209,7 @@ export async function telaDiarista(ctx, rota) {
       raiz.querySelectorAll('[data-chegada]').forEach((b) => b.addEventListener('click', () => agir(() =>
         ctx.casos.confirmarChegada({ atendimentoId: b.dataset.chegada, codigo: e.codigos[b.dataset.chegada] ?? '' }))));
       ligarMedidas(raiz, ctx, agir, pessoa);
+      ligarIndicacoes(raiz, (m) => { e.okIndicacao = m; ctx.redesenhar(); });
       raiz.querySelectorAll('[data-bloquear]').forEach((b) => b.addEventListener('click', () => agir(async () => {
         await ctx.casos.bloquearCliente({ diaristaId: id, clienteId: b.dataset.bloquear }); e.ok = 'Cliente bloqueado. O pedido foi recusado.';
       })));

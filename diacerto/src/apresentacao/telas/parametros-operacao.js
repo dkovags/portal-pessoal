@@ -28,6 +28,14 @@ export const CAMPOS_PARAMETROS = [
     ['regioes.preferenciaisMaximo', 'Regiões preferenciais por profissional (máximo)', 'numero', 'Máximo de regiões preferenciais']] },
   { grupo: 'Ocorrências graves', campos: [
     ['ocorrencias.acolhimentoGraveHoras', 'Prazo para acolher (horas)', 'numero', 'Prazo para acolher ocorrência grave']] },
+  { grupo: 'Indicação de profissionais (vale para indicadas aprovadas depois da mudança)', campos: [
+    ['indicacaoProfissional.bonus', 'Bônus para quem indicou (R$)', 'reais', 'Bônus de indicação'],
+    ['indicacaoProfissional.atendimentos', 'Atendimentos concluídos sem contestação', 'numero', 'Atendimentos para o bônus'],
+    ['indicacaoProfissional.clientesDistintos', 'Clientes diferentes, no mínimo', 'numero', 'Clientes diferentes para o bônus'],
+    ['indicacaoProfissional.avaliacoesMinimas', 'Avaliações, no mínimo', 'numero', 'Avaliações para o bônus'],
+    ['indicacaoProfissional.notaMinima', 'Média mínima (1 a 5)', 'numero', 'Média mínima para o bônus'],
+    ['indicacaoProfissional.prazoDias', 'Prazo depois da aprovação (dias)', 'numero', 'Prazo da qualificação'],
+    ['indicacaoProfissional.inatividadeDias', 'Inativa há mais de (dias), para valer de novo', 'numero', 'Inatividade para nova indicação']] },
 ];
 const TODOS = CAMPOS_PARAMETROS.flatMap((g) => g.campos);
 const ROTULOS = Object.fromEntries(TODOS.map(([c, , tipo, rotulo]) => [c, { rotulo, tipo }]));

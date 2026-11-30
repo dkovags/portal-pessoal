@@ -77,6 +77,8 @@ a raiz (`apresentacao/api/funcao.js`) usa os repositórios Postgres.
 
 - Projeto atual: `banco/projeto-diacerto/001_esquema.sql` (esquema) e `002_carga_ficticia.sql`
   (gerado por `node banco/gerar-carga.js`).
+- `banco/projeto-diacerto/017`: indicação de profissionais (CPF e código de indicação na candidatura, códigos por
+  profissional e registro das indicações com o bônus; só acrescenta).
 - `banco/projeto-diacerto/016`: perguntas frequentes (base de respostas com as 21 respostas iniciais) e registro de
   dúvidas (só cria tabelas e grava as respostas iniciais).
 - `banco/projeto-diacerto/014` e `015`: transporte por região, regiões preferenciais e acompanhamento de ocorrências
@@ -205,6 +207,13 @@ a raiz (`apresentacao/api/funcao.js`) usa os repositórios Postgres.
 - **Avaliações:** até 30 dias depois do atendimento concluído, uma por lado. A do cliente aparece no perfil da
   profissional sem identificar o cliente; a da profissional sobre o cliente é interna. A operação vê as duas.
 
+- Indicação de profissionais: cada profissional tem um código (aba Indicações da área dela, com link para o WhatsApp),
+  um contador de indicações, aprovadas, serviços prestados por cada indicada e bônus recebidos. A indicada informa o
+  código em `#/trabalhe?indicacao=<código>` ou a operação informa no cadastro. Na aprovação, o CPF confere se ela
+  nunca teve perfil aprovado ou está inativa há mais do prazo (365 dias); o bônus (R$ 100) é pago uma vez quando ela
+  conclui 5 atendimentos sem contestação, com 3 clientes diferentes, média 4,5 em 3 avaliações e nenhuma ocorrência
+  grave, em até 60 dias. Sem limite de indicações e sem comissão sobre o trabalho da indicada. Valores na aba
+  Parâmetros; o bônus entra no extrato e no informe anual.
 - Perguntas frequentes (`#/perguntas`): busca sem acento nas respostas aprovadas, com link na tela inicial, em
   "Pedir ajuda" e no painel da profissional; cada perfil vê as respostas para ele e as gerais.
 

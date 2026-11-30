@@ -2,8 +2,8 @@ import { html } from '../html.js';
 import { cabecalho, erro } from '../componentes.js';
 import { REGIOES_PILOTO } from '../../dominio/index.js';
 
-export async function telaTrabalhe(ctx) {
-  const e = ctx.estado('trabalhe', { nome: '', celular: '', regiao: REGIOES_PILOTO[0], erro: '', enviado: false });
+export async function telaTrabalhe(ctx, rota) {
+  const e = ctx.estado('trabalhe', { nome: '', celular: '', regiao: REGIOES_PILOTO[0], codigo: rota?.query?.indicacao ?? '', erro: '', enviado: false });
   if (e.enviado) {
     return { html: html`
       ${cabecalho('Recebemos seu contato', '#/')}
@@ -40,6 +40,7 @@ export async function telaTrabalhe(ctx) {
         <label>WhatsApp com DDD<input name="celular" inputmode="tel" autocomplete="tel" placeholder="61 99999-9999" value="${e.celular}" required></label>
         <label>Onde você prefere trabalhar
           <select name="regiao">${REGIOES_PILOTO.map((r) => html`<option ${r === e.regiao ? html`selected` : ''}>${r}</option>`)}</select></label>
+        <label>Código de indicação (se uma profissional do DiaCerto indicou você)<input name="codigo" value="${e.codigo}" placeholder="opcional" autocapitalize="characters"></label>
         <p class="mudo mini">Usamos esses dados só para falar com você sobre o cadastro.</p>
         ${erro(e.erro)}
         <button class="btn">Quero que me chamem</button>
@@ -48,8 +49,8 @@ export async function telaTrabalhe(ctx) {
       raiz.querySelector('[data-contato]').addEventListener('submit', async (ev) => {
         ev.preventDefault();
         const f = new FormData(ev.currentTarget);
-        Object.assign(e, { nome: f.get('nome'), celular: f.get('celular'), regiao: f.get('regiao'), erro: '' });
-        try { await ctx.casos.solicitarContato({ nome: e.nome, celular: e.celular, regiao: e.regiao }); e.enviado = true; } catch (falha) { e.erro = falha.message; }
+        Object.assign(e, { nome: f.get('nome'), celular: f.get('celular'), regiao: f.get('regiao'), codigo: String(f.get('codigo') ?? '').trim(), erro: '' });
+        try { await ctx.casos.solicitarContato({ nome: e.nome, celular: e.celular, regiao: e.regiao, codigoIndicacao: e.codigo || null }); e.enviado = true; } catch (falha) { e.erro = falha.message; }
         ctx.redesenhar();
       });
     },
