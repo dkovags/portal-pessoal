@@ -714,13 +714,14 @@ function formDespesa(r,gidIni,pidIni){
     pagModo:ed&&Object.keys(r.pag).length>1?'varios':'um',pagUm:ed?Object.keys(r.pag)[0]:EU,pagVals:ed?{...r.pag}:{},
     modo:ed&&r.div?r.div.modo:'igual',e:ed&&r.div?JSON.parse(JSON.stringify(r.div.e)):{}};
   if(!f.part)f.part=f.grupo?membros(f.grupo).slice():(pidIni?[EU,pidIni]:[EU]);
+  // num grupo, todos os membros vêm marcados (na edição também); a divisão guardada continua a mesma
+  if(f.grupo&&membros(f.grupo))f.part=[...new Set([...membros(f.grupo),...f.part])];
   const gsel=D.grupos.filter(g=>!g.arquivado||g.id===f.grupo);
   abrir(ed?'Editar despesa':'Nova despesa',
    '<label for="dGrupo">Grupo</label><select id="dGrupo"><option value="">Sem grupo</option>'+gsel.map(g=>'<option value="'+g.id+'"'+(g.id===f.grupo?' selected':'')+'>'+esc(g.nome)+'</option>').join('')+'</select>'+
    '<div id="dPartWrap"><label>Com quem</label><div class="chips" id="dPart"></div><div class="l3" style="margin-top:8px"><input id="dNova" placeholder="Pessoa nova" autocomplete="off"><button class="btn alt" type="button" id="dAdd">Adicionar</button></div></div>'+
    '<label for="dDesc">Descrição</label><input id="dDesc" autocomplete="off" value="'+esc(ed?r.desc:'')+'" placeholder="Ex.: Jantar">'+
    '<div class="l3"><div><label for="dValor">Valor</label><input id="dValor" class="valor" inputmode="decimal" autocomplete="off" value="'+(ed?paraCampo(r.valor):'')+'" placeholder="0,00"></div><div><label for="dMoeda">Moeda</label><select id="dMoeda">'+opcoesMoeda(null,moedasUsadas())+'</select></div></div>'+
-   convHTML('cv')+
    '<div class="l2"><div><label for="dData">Data</label><input type="date" id="dData" value="'+(ed?r.data:hoje())+'"></div><div><label for="dCat">Categoria</label><select id="dCat">'+CATS.map(c=>'<option value="'+c[0]+'"'+(ed&&r.cat===c[0]?' selected':'')+'>'+c[1]+'</option>').join('')+'</select></div></div>'+
    '<h3>Quem pagou</h3><div class="seg" id="dPagModo"><button type="button" data-m="um">Uma pessoa</button><button type="button" data-m="varios">Várias pessoas</button></div><div id="dPag"></div>'+
    '<h3>Como dividir</h3><div class="seg" id="dModo">'+[['igual','Igualmente'],['exato','Valores'],['pct','Percentual'],['cotas','Cotas'],['ajuste','Com ajuste']].map(([k,t])=>'<button type="button" data-m="'+k+'">'+t+'</button>').join('')+'</div><div id="dDiv"></div><p class="small" id="dResumo"></p>'+
@@ -730,7 +731,8 @@ function formDespesa(r,gidIni,pidIni){
   const moeda=$('#dMoeda');moeda.value=ed?r.moeda:moedaPadrao(f.grupo);
   if(ed&&r.rep)$('#dRep').value=r.rep;
   const valor=()=>lerCentavos($('#dValor').value);
-  const W=convWidget('cv',()=>({de:moeda.value,para:moedaPadrao(f.grupo),valor:valor()}));
+  // sem conversão na despesa: cada lançamento fica na moeda em que foi pago; a conversão é feita no relatório e na consolidação
+  const W={atual(){},ler:()=>({conv:null}),carregar(){},arquivo:null,origem:''};
   W.preencher=c=>{$('#dValor').value=paraCampo(c);desenhar()};
   if(ed&&r.conv)W.carregar(r.conv);
   function chips(){const todos=f.grupo?membros(f.grupo):[EU,...D.pessoas.map(p=>p.id)];
@@ -807,13 +809,13 @@ function formAcerto(opt){
   abrir('Acertar contas','<label for="aGrupo">Grupo</label><select id="aGrupo"><option value="">Sem grupo</option>'+D.grupos.filter(g=>!g.arquivado||g.id===gid).map(g=>'<option value="'+g.id+'"'+(g.id===gid?' selected':'')+'>'+esc(g.nome)+'</option>').join('')+'</select>'+
     '<div class="l2"><div><label for="aDe">Quem pagou</label><select id="aDe"></select></div><div><label for="aPara">Para quem</label><select id="aPara"></select></div></div>'+
     '<div class="l3"><div><label for="aValor">Valor</label><input id="aValor" class="valor" inputmode="decimal" autocomplete="off" value="'+(v?paraCampo(v):'')+'"></div><div><label for="aMoeda">Moeda</label><select id="aMoeda">'+opcoesMoeda(null,moedasUsadas())+'</select></div></div>'+
-    '<div id="aPix"></div>'+convHTML('ca')+'<label for="aData">Data</label><input type="date" id="aData" value="'+hoje()+'"><label for="aNota">Observação</label><input id="aNota" placeholder="Ex.: Pix"><p class="erro" id="aErro" role="alert"></p>',
+    '<div id="aPix"></div>'+'<label for="aData">Data</label><input type="date" id="aData" value="'+hoje()+'"><label for="aNota">Observação</label><input id="aNota" placeholder="Ex.: Pix"><p class="erro" id="aErro" role="alert"></p>',
     '<button class="btn alt" data-a="fechar">Cancelar</button><button class="btn" id="aOk">Registrar pagamento</button>');
   const sDe=$('#aDe'),sPara=$('#aPara'),moeda=$('#aMoeda');
   const enche=()=>{const ids=pessoasCtx();sDe.innerHTML=ops(ids);sPara.innerHTML=ops(ids);if(ids.includes(de))sDe.value=de;if(ids.includes(para))sPara.value=para;else sPara.value=ids.find(x=>x!==sDe.value)||ids[0]};
   const pixPara=()=>{$('#aPix').innerHTML=pixHTML(pessoa(sPara.value))};
   enche();pixPara();sPara.addEventListener('change',pixPara);moeda.value=m||moedaPadrao(gid);
-  const W=convWidget('ca',()=>({de:moeda.value,para:moedaPadrao(gid),valor:lerCentavos($('#aValor').value)}));
+  const W={atual(){},ler:()=>({conv:null}),carregar(){},arquivo:null,origem:''};
   W.preencher=c=>{$('#aValor').value=paraCampo(c)};
   W.atual();
   $('#aGrupo').onchange=e=>{gid=e.target.value||null;de=sDe.value;para=sPara.value;enche();pixPara();W.atual()};

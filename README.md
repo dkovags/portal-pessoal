@@ -33,8 +33,8 @@ Divisão de despesas no estilo do Splitwise, publicada em `pessoal.kovags.com/sp
   iniciais (tipo `saldo`), agrupados por importação e com opção de excluir ou restaurar a importação inteira.
 - **Moedas:** todas as moedas ISO 4217 (lista do navegador, com nome em português), com as já usadas e as mais
   comuns no topo. Moedas sem centavos no padrão (HUF, JPY…) mostram os centavos quando o valor os tem.
-- **Cotação do Wise em tempo real:** câmbio comercial do Wise mais as tarifas e impostos dos prints ("Cotação Wise
-  agora" na conversão, com o valor preenchido). A cotação pública do Wise cobra tarifa padrão, maior que a da conta do
+- **Cotação do Wise em tempo real:** câmbio comercial do Wise mais as tarifas e impostos dos prints, usado no relatório
+  e na consolidação. Despesas e acertos não têm mais conversão: cada um fica na moeda em que foi pago. A cotação pública do Wise cobra tarifa padrão, maior que a da conta do
   dono; por isso a tarifa vem dos prints. As cotações vêm de `https://kovags.com/api/cambio/wise.php` (repositório portal-kovags), que
   consulta a cotação pública do Wise, porque o Wise não aceita chamadas diretas do navegador.
 - **Relatório:** individual ou de todos, de um grupo ou de todos, com o nome de quem emite, em três partes:
