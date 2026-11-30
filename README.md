@@ -51,6 +51,9 @@ Divisão de despesas no estilo do Splitwise, publicada em `pessoal.kovags.com/sp
   se houver lançamento, alteração ou exclusão depois dela (a assinatura muda), saem como CÁLCULO PROVISÓRIO, com aviso.
   Relatório provisório sempre usa o câmbio corrente em tudo, inclusive nos grupos consolidados do recorte; relatório
   provisório guardado é recalculado com o câmbio corrente ao ser aberto. Só o definitivo mantém o câmbio congelado.
+  Depois de consolidado, só o dono (administrador) mexe: "Reabrir saldo calculado" desfaz a consolidação (a anterior fica
+  em `consolidacoesAnteriores` e no histórico); quem criou o grupo volta a poder consolidar quando o grupo está aberto
+  ou com a consolidação desatualizada.
 - **Prints guardados:** prints da importação do Splitwise e da conversão ficam em `public.splitapp_imagens` (JPEG de até
   1080 px) e abrem na importação ou na despesa; dá para anexar prints a uma importação já feita.
 - **Vários usuários:** pessoas cadastradas com e-mail Google entram pelo Google e veem só os grupos de que participam
