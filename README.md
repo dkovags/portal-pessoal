@@ -56,6 +56,9 @@ Divisão de despesas no estilo do Splitwise, publicada em `pessoal.kovags.com/sp
   ou com a consolidação desatualizada.
 - **Converter saldos:** removido da tela (a consolidação e o relatório cobrem o uso); conversões antigas (`tipo: conv`)
   continuam valendo nos cálculos.
+- **Visual:** inspirado em cédulas e câmbio. O saldo (Início e topo de cada grupo) aparece numa "cédula" verde-petróleo
+  com guilhoché ao fundo; cada moeda tem uma cor própria (etiqueta). Fontes: Bricolage Grotesque (títulos e valores) e
+  Instrument Sans (texto), pelo Google Fonts. Modo claro e escuro.
 - **Prints guardados:** prints da importação do Splitwise e da conversão ficam em `public.splitapp_imagens` (JPEG de até
   1080 px) e abrem na importação ou na despesa; dá para anexar prints a uma importação já feita.
 - **Vários usuários:** pessoas cadastradas com e-mail Google entram pelo Google e veem só os grupos de que participam
