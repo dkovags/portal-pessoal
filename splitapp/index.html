@@ -873,7 +873,10 @@ function verLote(lote){
 /* ------------------------------ relatório consolidado ------------------------------ */
 let REL={escopo:null,pessoa:'todos',moeda:null,proprias:[]};
 function vRelatorio(gIni){
-  if(gIni&&grupo(gIni))REL.escopo=gIni;if(!REL.escopo||(REL.escopo!=='todos'&&!grupo(REL.escopo)))REL.escopo='todos';if(!REL.moeda)REL.moeda=D.cfg.moeda||'BRL';
+  // com um grupo só, ele vem pré-selecionado
+  const ativos=D.grupos.filter(g=>!g.arquivado),unico=(ativos.length===1?ativos:D.grupos.length===1?D.grupos:[])[0];
+  if(gIni&&grupo(gIni))REL.escopo=gIni;
+  if(!REL.escopo||(REL.escopo!=='todos'&&!grupo(REL.escopo)))REL.escopo=unico?unico.id:'todos';if(!REL.moeda)REL.moeda=D.cfg.moeda||'BRL';
   const pessoasDo=e=>e==='todos'?[EU,...D.pessoas.map(p=>p.id)]:(grupo(e)?grupo(e).membros:[EU]);
   let h='<h1>Relatório</h1><p class="mute small">Câmbio de cada moeda pelo Wise (com tarifas e impostos), o que cada pessoa tem a receber e a pagar, e uma proposta de quem paga quem.</p>'+
     '<div class="card" id="relForm"><div class="l2"><div><label for="rEsc">Grupo</label><select id="rEsc"><option value="todos">Todos os grupos</option>'+D.grupos.map(g=>'<option value="'+g.id+'"'+(g.id===REL.escopo?' selected':'')+'>'+esc(g.nome)+'</option>').join('')+'</select></div>'+
