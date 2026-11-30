@@ -895,6 +895,9 @@ function planoPagamentos(liq){const dev=[],cre=[];for(const[p,v]of Object.entrie
 async function gerarRelatorio(){
   const b=$('#rGerar'),out=$('#relRes'),T=REL.moeda,esc0=REL.escopo,C=calc();
   b.disabled=true;b.textContent='Consultando o Wise…';out.innerHTML='';
+  // no relatório, quem emite aparece pelo nome, não como "Você"
+  const emissor=(D.meuPerfil&&D.meuPerfil.nome&&D.meuPerfil.nome!=='Você')?D.meuPerfil.nome:(REM.email||'Você');
+  const nm=id=>id===EU?emissor:nome(id);
   try{
     const ctxs=esc0==='todos'?Object.entries(C.ctx):[[esc0,C.ctx[esc0]]];
     const liq={};
@@ -922,23 +925,22 @@ async function gerarRelatorio(){
       catch(e){c.fonte='sem cotação';c.vet=null}}
     // 2) saldos de cada pessoa na moeda e convertidos pelo câmbio da moeda
     let pessoas=REL.pessoa==='todos'?todos:[REL.pessoa];
-    const ordem=a=>a===EU?'':nome(a);pessoas.sort((a,b)=>ordem(a).localeCompare(ordem(b),'pt-BR'));
+    const ordem=a=>a===EU?'':nm(a);pessoas.sort((a,b)=>ordem(a).localeCompare(ordem(b),'pt-BR'));
     const conv=(p,m)=>{const c=cambio[m];return c&&c.vet?Math.round((liq[p][m]||0)*c.vet):null};
-    const linhas=[];for(const p of todos)for(const m of moedasDe(liq[p]))linhas.push({p,nome:nome(p),moeda:m,saldo:liq[p][m],conv:conv(p,m)});
+    const linhas=[];for(const p of todos)for(const m of moedasDe(liq[p]))linhas.push({p,nome:nm(p),moeda:m,saldo:liq[p][m],conv:conv(p,m)});
     // 3) plano: as moedas marcadas se acertam nelas mesmas; as demais (e a moeda do relatório) são convertidas e acertadas juntas
     const proprias=REL.proprias.filter(m=>m!==T&&moedas.includes(m));
     const infoP=id=>pessoa(id)||{};
     const planoMoeda=[];
     for(const m of proprias){const nets={};for(const p of todos)if(liq[p][m])nets[p]=liq[p][m];
-      planoPagamentos(nets).forEach(x=>planoMoeda.push({...x,moeda:m,deNome:nome(x.de),paraNome:nome(x.para),email:infoP(x.para).email||'',pix:''}))}
+      planoPagamentos(nets).forEach(x=>planoMoeda.push({...x,moeda:m,deNome:nm(x.de),paraNome:nm(x.para),email:infoP(x.para).email||'',pix:''}))}
     const liqT={};for(const l of linhas)if(l.conv!=null&&!proprias.includes(l.moeda))liqT[l.p]=(liqT[l.p]||0)+l.conv;
-    let plano=[...planoMoeda,...planoPagamentos(liqT).map(x=>({...x,moeda:T,deNome:nome(x.de),paraNome:nome(x.para),pix:infoP(x.para).pix||'',email:infoP(x.para).email||''}))];
+    let plano=[...planoMoeda,...planoPagamentos(liqT).map(x=>({...x,moeda:T,deNome:nm(x.de),paraNome:nm(x.para),pix:infoP(x.para).pix||'',email:infoP(x.para).email||''}))];
     if(REL.pessoa!=='todos')plano=plano.filter(x=>x.de===REL.pessoa||x.para===REL.pessoa);
-    plano.forEach(x=>{if(x.de===EU)x.deNome='Você'});
-    const R={v:3,titulo:(REL.pessoa==='todos'?'Todos':nome(REL.pessoa))+' · '+(esc0==='todos'?'todos os grupos':grupo(esc0).nome)+' · em '+T,em:Date.now(),
+    const R={v:3,titulo:(REL.pessoa==='todos'?'Todos':nm(REL.pessoa))+' · '+(esc0==='todos'?'todos os grupos':grupo(esc0).nome)+' · em '+T,em:Date.now(),
       escopo:esc0==='todos'?'Todos os grupos':grupo(esc0).nome,moeda:T,cambio,pctMedia,moedas,proprias,
-      emissor:{nome:(D.meuPerfil&&D.meuPerfil.nome&&D.meuPerfil.nome!=='Você')?D.meuPerfil.nome:(REM.email||''),email:REM.email||''},
-      pessoas:pessoas.map(p=>({id:p,nome:nome(p)})),linhas:linhas.filter(l=>pessoas.includes(l.p)),plano,
+      emissor:{nome:emissor,email:REM.email||''},
+      pessoas:pessoas.map(p=>({id:p,nome:nm(p)})),linhas:linhas.filter(l=>pessoas.includes(l.p)),plano,
       foraDoPlano:moedas.filter(m=>cambio[m]&&!cambio[m].vet)};
     out.innerHTML=htmlRelatorio(R,false);ligarRelatorio(R,null);
   }catch(e){out.innerHTML='<p class="aviso">Não consegui gerar o relatório: '+esc(e.message||'erro')+'</p>'}
@@ -973,16 +975,21 @@ function htmlRelatorio(R,guardado){
   if(resumo.length>1)h+='<h3 style="font-size:17px;margin-top:18px">Resumo</h3><div class="rolar"><table class="tab"><thead><tr><th>Pessoa</th><th>A receber</th><th>A pagar</th><th>Saldo</th></tr></thead><tbody>'+
     resumo.map(x=>'<tr><td>'+esc(x.p.nome)+'</td><td>'+sinal(x.tr,T)+'</td><td>'+sinal(x.tp,T)+'</td><td><b>'+sinal(x.tr+x.tp,T)+'</b></td></tr>').join('')+'</tbody></table></div>';
   // 3. plano de pagamento (última página na impressão)
-  const quemRecebe=x=>x.para===EU?'você':x.paraNome,pixDe=x=>x.para===EU?'Seu Pix':'Pix de '+x.paraNome;
+  const pixDe=x=>'Pix de '+x.paraNome;
   h+='<div class="quebra"><h2>3. Proposta de pagamento</h2><p class="small">O menor número de pagamentos que zera as contas'+(R.pessoas.length===1?' (aqui, só os que envolvem '+esc(R.pessoas[0].nome)+')':'')+'. '+
     (R.proprias&&R.proprias.length?(R.proprias.length>1?'As moedas '+R.proprias.join(', ')+' são acertadas nelas mesmas':'A moeda '+R.proprias[0]+' é acertada nela mesma')+' (sem conversão); as demais, convertidas, são acertadas em '+T+'. ':'Todos os saldos, convertidos, são acertados em '+T+'. ')+'Os valores convertidos dependem do câmbio do momento.</p>';
   const grupos=[...new Set(R.plano.map(x=>x.moeda))].sort((a,b)=>a===T?1:b===T?-1:a.localeCompare(b));
   if(!R.plano.length)h+='<div class="card mute">Nada a pagar.</div>';
   for(const m of grupos){const ps=R.plano.filter(x=>x.moeda===m);
-    h+='<h3 style="font-size:16px;margin-top:16px">'+(m===T?'Em '+T+(R.proprias&&R.proprias.length?' (moedas convertidas)':''):'Em '+m+' (sem conversão)')+'</h3><div class="lista">'+ps.map(x=>'<div class="item" style="align-items:flex-start"><span class="t"><b>'+esc(x.deNome)+' paga a '+esc(quemRecebe(x))+'</b>'+
-      (m===T?(x.pix?'<small>'+esc(pixDe(x))+': <b class="n" style="color:var(--ink)">'+esc(x.pix)+'</b> <button class="btn sm alt semimp" style="min-height:30px;padding:2px 10px" data-a="copiarPix" data-pix="'+esc(x.pix)+'">Copiar</button></small>':'<small>'+esc(pixDe(x))+' não cadastrado</small>')
-        :'<small>'+(x.email?'Pelo Wise, para '+esc(x.email):'Na própria moeda (Wise, conta ou espécie)')+'</small>')+
-      '</span><span class="v"><b class="n">'+fmt(x.valor,m)+'</b></span></div>').join('')+'</div>'}
+    h+='<h3 style="font-size:16px;margin-top:16px">'+(m===T?'Em '+T+(R.proprias&&R.proprias.length?' (moedas convertidas)':''):'Em '+m+' (sem conversão)')+'</h3>';
+    // cada devedor aparece uma vez; abaixo, a quem paga
+    const devs=[...new Set(ps.map(x=>x.de))];
+    for(const d of devs){const dp=ps.filter(x=>x.de===d),tot=dp.reduce((a,x)=>a+x.valor,0);
+      h+='<div class="lista"><div class="item" style="background:var(--brand2)"><span class="t"><b>'+esc(dp[0].deNome)+' paga</b></span>'+(dp.length>1?'<span class="v"><b class="n">'+fmt(tot,m)+'</b></span>':'')+'</div>'+
+        dp.map(x=>'<div class="item" style="align-items:flex-start"><span class="t"><b style="font-weight:500">a '+esc(x.paraNome)+'</b>'+
+          (m===T?(x.pix?'<small>'+esc(pixDe(x))+': <b class="n" style="color:var(--ink)">'+esc(x.pix)+'</b> <button class="btn sm alt semimp" style="min-height:30px;padding:2px 10px" data-a="copiarPix" data-pix="'+esc(x.pix)+'">Copiar</button></small>':'<small>'+esc(pixDe(x))+' não cadastrado</small>')
+            :'<small>'+(x.email?'Pelo Wise, para '+esc(x.email):'Na própria moeda (Wise, conta ou espécie)')+'</small>')+
+          '</span><span class="v"><b class="n">'+fmt(x.valor,m)+'</b></span></div>').join('')+'</div>'}}
   h+='</div>';
   return h+botoesRel(guardado)}
 function botoesRel(guardado){return'<div class="acoes semimp"><button class="btn" data-ra="imprimir">Imprimir ou salvar PDF</button><button class="btn alt" data-ra="csv">Exportar CSV</button>'+(guardado?'<button class="btn del" data-ra="apagar">Apagar</button>':'<button class="btn alt" data-ra="guardar">Guardar relatório</button>')+'</div>'}
