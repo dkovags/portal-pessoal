@@ -819,9 +819,16 @@ function verLote(lote){
   abrir('Saldos importados',(exc?'<p class="aviso">Esta importação foi excluída e não conta nos saldos.</p>':'')+'<p class="small mute">'+rs.length+' saldos importados'+(rs[0].origem?' do '+esc(rs[0].origem):'')+' em '+dataBR(rs[0].data)+(g?' · '+esc(g.nome):'')+'</p><div class="lista">'+
     rs.map(r=>'<div class="item"><span class="t"><b style="font-weight:500">'+esc(nome(r.de))+' devia a '+esc(nomeObj(r.para))+'</b></span><span class="v"><b class="n">'+fmt(r.valor,r.moeda)+'</b></span></div>').join('')+'</div>',
     exc?'<button class="btn" id="lRest">Restaurar</button>':'<button class="btn del" id="lDel">Excluir importação</button><span class="sp"></span><button class="btn alt" data-a="fechar">Fechar</button>');
-  const L=D.lotes&&D.lotes[lote];
-  if(L&&L.imgs&&L.imgs.length){const box=document.createElement('div');box.innerHTML='<h3>Prints usados ('+L.imgs.length+')</h3><div class="chips" id="lImgs">'+L.imgs.map((id,i)=>'<button class="chip" data-img="'+id+'">Print '+(i+1)+'</button>').join('')+'</div>';
-    $('.db').prepend(box);box.querySelectorAll('[data-img]').forEach(b=>b.onclick=()=>verImagem(b.dataset.img,()=>verLote(lote)))}
+  const L=D.lotes&&D.lotes[lote],imgs=(L&&L.imgs)||[];
+  { const box=document.createElement('div');
+    box.innerHTML='<h3>Prints usados'+(imgs.length?' ('+imgs.length+')':'')+'</h3>'+(imgs.length?'<div class="chips" id="lImgs">'+imgs.map((id,i)=>'<button class="chip" data-img="'+id+'">Print '+(i+1)+'</button>').join('')+'</div>':'<p class="small mute">Nenhum print guardado nesta importação.</p>')+
+      '<div class="acoes"><label class="btn sm alt" for="lArq" style="margin:0">Anexar prints</label><input type="file" id="lArq" accept="image/*" multiple hidden></div><p class="small" id="lSt" role="status"></p>';
+    $('.db').prepend(box);box.querySelectorAll('[data-img]').forEach(b=>b.onclick=()=>verImagem(b.dataset.img,()=>verLote(lote)));
+    $('#lArq').onchange=async e=>{const fs=[...e.target.files];e.target.value='';if(!fs.length)return;
+      D.lotes=D.lotes||{};const Lx=D.lotes[lote]=D.lotes[lote]||{origem:rs[0].origem||'Splitwise',grupo:rs[0].grupo||null,criado:rs[0].criado||Date.now(),imgs:[]};Lx.imgs=Lx.imgs||[];let ok=0;
+      for(let i=0;i<fs.length;i++){$('#lSt').textContent='Guardando print '+(i+1)+' de '+fs.length+'…';try{Lx.imgs.push(await guardarImagem(fs[i],'splitwise'));ok++}catch(err){}}
+      if(ok){log(ok+' print'+(ok>1?'s':'')+' anexado'+(ok>1?'s':'')+' à importação do Splitwise');salvar()}
+      if(ok<fs.length)$('#lSt').textContent='Não consegui guardar '+(fs.length-ok)+' print(s).';else verLote(lote)} }
   if($('#lDel'))$('#lDel').onclick=()=>{if(!confirm('Excluir os '+rs.length+' saldos desta importação? Dá para restaurar depois.'))return;rs.forEach(r=>r.excluido=true);log('Importação do Splitwise excluída ('+rs.length+' saldos)');salvar();fechar();render()};
   if($('#lRest'))$('#lRest').onclick=()=>{rs.forEach(r=>delete r.excluido);log('Importação do Splitwise restaurada ('+rs.length+' saldos)');salvar();fechar();render()}}
 
