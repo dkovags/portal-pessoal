@@ -19,6 +19,13 @@ o comportamento aberto. O código é público, então o fechamento protege os da
 Os dados de clientes e diaristas ainda são fictícios e nenhum pagamento real é feito: autorizações, capturas,
 estornos e avisos ficam registrados na tabela `diacerto.eventos`.
 
+## Marca
+
+- `marca/logo.webp`: logo principal (sem subtítulo, fundo transparente), no topo da tela inicial e na tela de entrada.
+- `marca/icone.svg` e PNGs de 32, 180, 192 e 512 px: versão simplificada (casa com o check) para a aba do navegador,
+  a tela inicial do celular e o `manifest.webmanifest`.
+- Rascunhos: a versão final será redesenhada em vetor por designer, com cessão de direitos, antes do registro no INPI.
+
 ## Arquitetura em camadas
 
 ```

@@ -8,6 +8,7 @@ a{color:var(--primaria)}a:hover{color:var(--primaria-escura)}
 .faixa-prototipo a{color:#BFE3DE;font-weight:600}
 .tela{max-width:480px;margin:0 auto;padding:16px 20px 32px;display:flex;flex-direction:column;gap:16px}
 .topo{display:flex;align-items:center;gap:12px;min-height:44px}.entre{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.logo{display:block;height:auto;max-width:150px}.logo-grande{max-width:220px}
 .marca{display:flex;align-items:center;gap:8px;font:700 20px 'Space Grotesk',sans-serif;letter-spacing:-.3px}
 .titulo{margin:0;font:700 22px/1.2 'Space Grotesk',sans-serif}
 .manchete{margin:0;font:700 32px/1.12 'Space Grotesk',sans-serif;letter-spacing:-.6px}

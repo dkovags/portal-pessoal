@@ -6,7 +6,7 @@ export async function telaInicio(ctx) {
   const campanhas = await ctx.casos.cuponsVigentes().catch(() => []);
   return { html: html`
     <header class="topo entre">
-      <span class="marca">${icone.logo}<span>DiaCerto</span></span>
+      <img class="logo" src="./marca/logo.webp" alt="DiaCerto" width="150" height="83">
       <a class="link-forte" href="#/minhas">Minhas diaristas</a>
     </header>
     <section class="pilha">
