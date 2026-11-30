@@ -33,18 +33,23 @@ Divisão de despesas no estilo do Splitwise, publicada em `pessoal.kovags.com/sp
   iniciais (tipo `saldo`), agrupados por importação e com opção de excluir ou restaurar a importação inteira.
 - **Moedas:** todas as moedas ISO 4217 (lista do navegador, com nome em português), com as já usadas e as mais
   comuns no topo. Moedas sem centavos no padrão (HUF, JPY…) mostram os centavos quando o valor os tem.
-- **Cotação do Wise em tempo real:** botão "Cotação Wise agora" na conversão. Com valor, cota a compra da moeda (custo já
-  com a tarifa do Wise); sem valor, o câmbio comercial. As cotações vêm de `https://kovags.com/api/cambio/wise.php`
-  (repositório portal-kovags), que consulta a cotação pública do Wise, porque o Wise não aceita chamadas diretas do navegador.
-- **Relatório:** individual ou de todos, de um grupo ou de todos; saldo em cada moeda, taxa usada (Wise; se o Wise não
-  cotar, referência pública), valor convertido, valor com a tarifa do Wise e total consolidado; imprimir/PDF, CSV e
-  relatórios guardados (com as taxas da hora em que foram gerados).
-- **Prints guardados:** os prints da importação do Splitwise e da conversão ficam em `public.splitapp_imagens`
-  (JPEG de até 1080 px, RLS igual à de `splitapp`) e abrem na importação ou na despesa.
-- **Acesso e dados:** mesmo login Google do DizTudo (Neon Auth do projeto `diztudo`); só `kovags@gmail.com` entra.
-  Os dados ficam em `public.splitapp` (um registro por usuário, campo `dados` em JSONB), com a mesma RLS de `estado`.
-- **Teste local:** `python3 -m http.server` na raiz e abrir `http://localhost:8000/splitapp/?local=1` (dados no
-  navegador, sem login; só funciona em localhost).
+- **Cotação do Wise em tempo real:** sempre a compra da moeda pelo Wise, já com a tarifa ("Cotação Wise agora" na conversão,
+  com o valor preenchido). As cotações vêm de `https://kovags.com/api/cambio/wise.php` (repositório portal-kovags), que
+  consulta a cotação pública do Wise, porque o Wise não aceita chamadas diretas do navegador.
+- **Relatório:** individual ou de todos, de um grupo ou de todos; saldo em cada moeda, taxa efetiva do Wise com tarifa
+  (quem deve: custo de comprar a moeda; quem recebe: quanto rende vendê-la), valor convertido e total consolidado. Se o
+  Wise não cotar uma moeda, usa taxa de referência, sem tarifa, indicada na fonte. Imprimir/PDF, CSV e relatórios guardados.
+- **Prints guardados:** prints da importação do Splitwise e da conversão ficam em `public.splitapp_imagens` (JPEG de até
+  1080 px) e abrem na importação ou na despesa; dá para anexar prints a uma importação já feita.
+- **Vários usuários:** pessoas cadastradas com e-mail Google entram pelo Google e veem só os grupos de que participam
+  (e os lançamentos sem grupo em que aparecem): lançam despesas e acertos, criam grupos e geram relatórios; configuram só
+  os grupos que criaram. O histórico de alterações só o dono vê. Cada pessoa tem Pix, mostrado no acerto.
+- **Dados:** tabelas `splitapp_pessoas`, `splitapp_grupos`, `splitapp_regs`, `splitapp_lotes`, `splitapp_ativ` e
+  `splitapp_imagens`, com RLS pelas funções `splitapp_*_de(uid, …)` (dono = kovags@gmail.com; convidado = pessoa com o
+  mesmo e-mail). `public.splitapp` guarda só as preferências de cada usuário (moeda, relatórios); `dados_v1` é o backup
+  do formato antigo, de antes da migração. A gravação é por item: só o que mudou vai para o banco.
+- **Teste local:** `python3 -m http.server` na raiz e abrir `http://localhost:8000/splitapp/?local=1` (tabelas no
+  navegador com as mesmas regras de leitura; `&email=fulano@gmail.com` entra como convidado; só funciona em localhost).
 
 ## DizTudo (`/diztudo/`)
 

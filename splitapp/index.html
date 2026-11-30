@@ -29,6 +29,10 @@ p{margin:0 0 10px}
 #app[hidden],#gate[hidden]{display:none}
 header.top{position:sticky;top:0;z-index:10;background:var(--bg);border-bottom:1px solid var(--line)}
 .topin{max-width:820px;margin:0 auto;display:flex;align-items:center;gap:12px;padding:10px 16px}
+.marca-portal{display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 9px 0 10px;border-radius:9px;background-color:#1f2a25;background-image:radial-gradient(rgba(255,255,255,.09) .8px,transparent .9px);background-size:8px 8px;text-decoration:none;flex:none}
+.marca-portal span{font:700 13px/1 system-ui,-apple-system,sans-serif;color:#7fc4b4;letter-spacing:.01em}.marca-portal b{color:#7fc4b4}
+.marca-portal svg{width:40px;height:19px}
+@media(max-width:480px){.marca-portal span{display:none}.marca-portal{padding:0 8px}.marca-portal svg{width:34px;height:16px}.marca svg{display:none}}
 .marca{display:flex;align-items:center;gap:8px;font-weight:800;font-size:19px;text-decoration:none;color:var(--ink)}
 .marca svg{width:28px;height:28px}
 #salvo{font-size:13px;color:var(--mute);margin-left:auto}
@@ -124,6 +128,7 @@ pre.ocr{white-space:pre-wrap;font-size:12px;max-height:160px;overflow:auto;backg
 
 <div id="app" hidden>
   <header class="top"><div class="topin">
+    <a class="marca-portal" href="https://kovags.com/portal/" aria-label="kovags, página inicial do portal" title="Página inicial do portal"><span>kovags<b>.</b></span><svg viewBox="0 0 252 120" aria-hidden="true" fill="none" stroke-width="9" stroke-linecap="round"><path d="M80 24H18Q8 24 8 34V86Q8 96 18 96H80" stroke="#f0a35e"/><circle cx="110" cy="60" r="38" stroke="#7fc4b4"/><path d="M140 96 166 24 192 96 218 24 244 96" stroke="#c3a6e0" stroke-linejoin="round"/></svg></a>
     <a class="marca" href="#/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0f6b5c"/><path d="M9 22 23 10M10 11h5M17 21h6" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>SplitApp</a>
     <nav class="topnav" aria-label="Seções"><a href="#/" data-r="inicio">Início</a><a href="#/grupos" data-r="grupos">Grupos</a><a href="#/amigos" data-r="amigos">Pessoas</a><a href="#/relatorio" data-r="relatorio">Relatório</a><a href="#/atividade" data-r="atividade">Atividade</a></nav>
     <span class="sp"></span>
@@ -159,7 +164,7 @@ function opcoesMoeda(sel,usadas){const prim=[...new Set([...(usadas||[]),...MOED
 const SIMBOLOS=[['R$','BRL'],['US$','USD'],['U$','USD'],['€','EUR'],['£','GBP'],['¥','JPY'],['A$','AUD'],['C$','CAD'],['CA$','CAD'],['AU$','AUD']];
 const CATS=[['geral','Geral','#7a8580','M4 7h16M4 12h16M4 17h10'],['alimentacao','Alimentação','#d9611c','M7 3v8a2 2 0 0 0 4 0V3M9 11v10M16 3c-1.7 0-3 2-3 5s1.3 4 3 4v9'],['mercado','Mercado','#5a8f29','M3 4h2l2 11h11l2-8H6M9 20a1 1 0 1 0 0 .01M17 20a1 1 0 1 0 0 .01'],['transporte','Transporte','#2b6cb0','M5 16V8a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v8M5 16h14M5 16v3M19 16v3M5 11h14'],['hospedagem','Hospedagem','#7b4fb0','M3 18V7M3 13h18v5M21 18v-5a3 3 0 0 0-3-3h-7v3'],['passeios','Passeios','#c2378a','M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11zM12 12a2 2 0 1 0 0-.01'],['casa','Casa','#0f6b5c','M3 11 12 4l9 7v9H3z'],['contas','Contas','#b98500','M13 3 5 14h6l-1 7 8-11h-6z'],['compras','Compras','#a14040','M6 7h12l-1 13H7zM9 7a3 3 0 0 1 6 0'],['saude','Saúde','#c0392b','M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z'],['outros','Outros','#5c6670','M5 12h.01M12 12h.01M19 12h.01']];
 const CORES=['#0f6b5c','#c4561a','#2b6cb0','#7b4fb0','#b98500','#c2378a','#5a8f29','#a14040','#2c7a7b','#6b5b95'];
-const EU='eu';
+let EU='eu';  // a pessoa de quem entrou (o dono é 'eu'); definida no início
 
 const hoje=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -329,9 +334,18 @@ let D=null,REM=null;
 const $=s=>document.querySelector(s);
 const main=$('#main'),dlg=$('#dlg');
 
+let ADMIN=true;
+// permissões na tela (o banco aplica as mesmas regras): convidados lançam, criam grupos e geram relatórios; o histórico é do dono
+const pode={historico:()=>ADMIN,removerPessoa:()=>ADMIN,
+  editarPessoa:p=>ADMIN||p.id===EU||p.criadoPor===REM.uid,
+  mudarEmail:p=>ADMIN||!p||(p.criadoPor===REM.uid&&p.id!==EU),
+  configGrupo:g=>ADMIN||g.criadoPor===REM.uid};
+function preparar(d){D=d;D.pessoas=D.pessoas||[];D.grupos=D.grupos||[];D.regs=D.regs||[];D.ativ=D.ativ||[];D.cfg=D.cfg||{moeda:'BRL'};D.lotes=D.lotes||{};
+  D.meuPerfil=D.meuPerfil||{id:EU,nome:'Você',email:REM.email||'',pix:''}}
 function iniciar(rem){
-  REM=rem;D=rem.dados&&rem.dados.v?rem.dados:{v:1,pessoas:[],grupos:[],regs:[],ativ:[],cfg:{moeda:'BRL'}};
-  D.pessoas=D.pessoas||[];D.grupos=D.grupos||[];D.regs=D.regs||[];D.ativ=D.ativ||[];D.cfg=D.cfg||{moeda:'BRL'};
+  REM=rem;EU=rem.eu||'eu';ADMIN=rem.admin!==false;preparar(rem.dados||{});
+  document.querySelectorAll('[data-r=atividade]').forEach(a=>{if(!ADMIN)a.lastChild.textContent='Buscar'});
+  window.SplitAppAtualizar=async()=>{if(dlg.open)return;try{preparar(await REM.recarregar());render()}catch(e){}};
   if(gerarRecorrentes())salvar();
   window.addEventListener('hashchange',render);render();
   $('#fab').onclick=()=>{const r=rota();formDespesa(null,r.v==='grupo'?r.id:null,r.v==='amigo'?r.id:null)};
@@ -339,7 +353,7 @@ function iniciar(rem){
 function salvar(){REM.salvar('dados',D)}
 function log(txt,ref){D.ativ.unshift({em:Date.now(),txt,ref:ref||null});if(D.ativ.length>400)D.ativ.length=400}
 
-const pessoa=id=>D.pessoas.find(p=>p.id===id);
+const pessoa=id=>id===EU?D.meuPerfil:D.pessoas.find(p=>p.id===id);
 const grupo=id=>D.grupos.find(g=>g.id===id);
 const nome=id=>id===EU?'Você':(pessoa(id)?pessoa(id).nome:'(removido)');
 const nomeObj=id=>id===EU?'você':(pessoa(id)?pessoa(id).nome:'(removido)');
@@ -415,8 +429,11 @@ function vGrupos(C){
 function vAmigos(C){
   const ps=D.pessoas.slice().sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'));
   let h='<div style="display:flex;align-items:center;gap:10px"><h1 style="flex:1">Pessoas</h1><button class="btn sm" data-a="novaPessoa">Adicionar</button></div>';
-  h+='<div class="lista">'+(ps.length?ps.map(p=>'<a class="item" href="#/a/'+p.id+'">'+avatar(p.id)+'<span class="t"><b>'+esc(p.nome)+'</b></span><span class="v">'+textoSaldo(C.amigos[p.id])+'</span></a>').join(''):'<div class="vazio">Ninguém cadastrado ainda.</div>')+'</div>';
+  h+='<div class="lista">'+(ps.length?ps.map(p=>'<a class="item" href="#/a/'+p.id+'">'+avatar(p.id)+'<span class="t"><b>'+esc(p.nome)+'</b>'+(p.email?'<small>'+esc(p.email)+' · entra no SplitApp</small>':'')+'</span><span class="v">'+textoSaldo(C.amigos[p.id])+'</span></a>').join(''):'<div class="vazio">Ninguém cadastrado ainda.</div>')+'</div>';
+  const eu=D.meuPerfil;
+  h+='<h2>Seu cadastro</h2><div class="card"><b>'+esc(eu.nome)+'</b><br><span class="small mute">'+esc(eu.email||REM.email||'')+'</span><br><span class="small">Pix: '+(eu.pix?esc(eu.pix):'<span class="mute">não informado</span>')+'</span><div class="acoes"><button class="btn sm alt" data-a="editarPessoa" data-id="'+EU+'">Editar seu cadastro</button></div></div>';
   main.innerHTML=h}
+function pixHTML(p){return p&&p.pix?'<div class="card" style="display:flex;align-items:center;gap:10px"><span style="flex:1"><span class="small mute">Pix de '+esc(p.id===EU?'você':p.nome)+'</span><br><b class="n" style="word-break:break-all">'+esc(p.pix)+'</b></span><button class="btn sm alt" data-a="copiarPix" data-pix="'+esc(p.pix)+'">Copiar</button></div>':''}
 
 function linhaReg(r,ctxMoeda){
   const d=(r.data||'').split('-');const dt='<span class="dt">'+['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'][(+d[1]||1)-1]+'<b>'+(+d[2]||'')+'</b></span>';
@@ -447,14 +464,14 @@ function vGrupo(C,gid,aba){
       (outros?'<div class="small mute" style="margin-top:6px">+ '+outros+' saldo'+(outros>1?'s':'')+' entre as outras pessoas. <a href="#/g/'+gid+'/saldos">Ver todos</a></div>':'')})()+'</div>';
   const multi=new Set();for(const p in st.liq)for(const m in st.liq[p])if(st.liq[p][m])multi.add(m);
   h+='<div class="acoes"><button class="btn" data-a="novaDesp" data-g="'+gid+'">Adicionar despesa</button><button class="btn alt" data-a="acertar" data-g="'+gid+'">Acertar</button>'+(multi.size>1||[...multi].some(m=>m!==g.moeda)?'<button class="btn alt" data-a="converterGrupo" data-g="'+gid+'">Converter saldos</button>':'')+'<button class="btn alt" data-a="importarSw" data-g="'+gid+'">Importar do Splitwise</button><a class="btn alt" href="#/relatorio/g/'+gid+'" style="text-decoration:none">Relatório</a></div>';
-  h+='<div class="seg" role="tablist">'+[['despesas','Lançamentos'],['saldos','Saldos'],['resumo','Resumo'],['config','Configurar']].map(([k,t])=>'<button aria-pressed="'+(aba===k)+'" data-a="aba" data-g="'+gid+'" data-aba="'+k+'">'+t+'</button>').join('')+'</div>';
+  h+='<div class="seg" role="tablist">'+[['despesas','Lançamentos'],['saldos','Saldos'],['resumo','Resumo'],...(pode.configGrupo(g)?[['config','Configurar']]:[])].map(([k,t])=>'<button aria-pressed="'+(aba===k)+'" data-a="aba" data-g="'+gid+'" data-aba="'+k+'">'+t+'</button>').join('')+'</div>';
   const regs=D.regs.filter(r=>r.grupo===gid);
   if(aba==='despesas'){const vis=regs.filter(r=>!r.excluido),ex=regs.filter(r=>r.excluido);h+=listaRegs(vis);if(ex.length)h+='<details><summary>Excluídos ('+ex.length+')</summary>'+listaRegs(ex)+'</details>'}
   else if(aba==='saldos'){
     h+='<h2>Saldo de cada pessoa</h2><div class="lista">'+g.membros.map(p=>{const o=st.liq[p]||{};const ms=moedasDe(o);return'<div class="item">'+avatar(p)+'<span class="t"><b>'+esc(nome(p))+'</b></span><span class="v">'+(ms.length?ms.map(m=>'<span class="'+(o[m]>0?'pos':'neg')+'">'+(o[m]>0?'recebe ':'deve ')+'<b class="n">'+fmt(Math.abs(o[m]),m)+'</b></span>').join('<br>'):'<span class="mute">quite</span>')+'</span></div>'}).join('')+'</div>';
     h+='<h2>Quem paga quem</h2>'+(st.rel.length?'<div class="lista">'+st.rel.map(x=>'<div class="item"><span class="t"><b>'+esc(nome(x.de))+' → '+esc(nome(x.para))+'</b><small>'+(g.simplificar!==false?'dívidas simplificadas':'dívidas entre pares')+'</small></span><span class="v"><b class="n">'+fmt(x.valor,x.moeda)+'</b><button class="btn sm alt" style="margin-top:4px" data-a="acertar" data-g="'+gid+'" data-de="'+x.de+'" data-para="'+x.para+'" data-v="'+x.valor+'" data-m="'+x.moeda+'">Acertar</button></span></div>').join('')+'</div>':'<div class="card mute">Ninguém deve nada.</div>')}
   else if(aba==='resumo')h+=resumoGrupo(regs.filter(r=>!r.excluido&&r.tipo==='desp'));
-  else h+=configGrupo(g);
+  else if(pode.configGrupo(g))h+=configGrupo(g);
   main.innerHTML=h}
 function resumoGrupo(desp){
   if(!desp.length)return'<div class="card mute">Sem despesas para resumir.</div>';
@@ -474,7 +491,7 @@ function configGrupo(g){
 function vAmigo(C,pid){
   const p=pessoa(pid);if(!p){main.innerHTML='<p>Pessoa não encontrada.</p><a href="#/amigos">Voltar</a>';return}
   const o=C.amigos[pid]||{};
-  let h='<a class="voltar" href="#/amigos">← Pessoas</a><div style="display:flex;align-items:center;gap:12px">'+avatar(pid)+'<h1 style="flex:1">'+esc(p.nome)+'</h1><button class="btn sm alt" data-a="editarPessoa" data-id="'+pid+'">Editar</button></div>';
+  let h='<a class="voltar" href="#/amigos">← Pessoas</a><div style="display:flex;align-items:center;gap:12px">'+avatar(pid)+'<h1 style="flex:1">'+esc(p.nome)+'</h1>'+(pode.editarPessoa(p)?'<button class="btn sm alt" data-a="editarPessoa" data-id="'+pid+'">Editar</button>':'')+'</div>'+(p.email?'<p class="small mute" style="margin:4px 0 0">'+esc(p.email)+' · entra no SplitApp com esta conta Google</p>':'')+pixHTML(p);
   h+='<div class="card">'+(moedasDe(o).length?moedasDe(o).map(m=>'<div class="'+(o[m]>0?'pos':'neg')+'" style="font-weight:700;font-size:18px">'+(o[m]>0?esc(p.nome)+' te deve ':'Você deve a '+esc(p.nome)+' ')+'<span class="n">'+fmt(Math.abs(o[m]),m)+'</span></div>').join(''):'<b>Vocês estão quites.</b>');
   const porG=Object.keys(o).filter(k=>k[0]==='@');
   if(porG.length)h+='<div class="small mute" style="margin-top:6px">'+porG.map(k=>{const cid=k.slice(1),gg=grupo(cid);return moedasDe(o[k]).map(m=>'<div class="n">'+(cid==='_'?'Sem grupo':esc(gg?gg.nome:'?'))+': '+(o[k][m]>0?'te deve ':'você deve ')+fmt(Math.abs(o[k][m]),m)+'</div>').join('')}).join('')+'</div>';
@@ -483,9 +500,11 @@ function vAmigo(C,pid){
   h+='<h2>Lançamentos com '+esc(p.nome)+'</h2>'+listaRegs(regs);
   main.innerHTML=h}
 function vAtividade(){
-  let h='<h1>Atividade</h1><label for="busca">Buscar lançamentos</label><input type="search" id="busca" placeholder="Descrição, pessoa ou valor">';
-  h+='<div id="resBusca"></div><h2>Histórico</h2><div class="lista">'+(D.ativ.length?D.ativ.slice(0,150).map(a=>'<'+(a.ref?'button data-a="verReg" data-id="'+a.ref+'"':'div')+' class="item"><span class="t"><b style="font-weight:500">'+esc(a.txt)+'</b><small>'+new Date(a.em).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})+'</small></span></'+(a.ref?'button':'div')+'>').join(''):'<div class="vazio">Sem atividade.</div>')+'</div>';
+  let h='<h1>'+(pode.historico()?'Atividade':'Buscar')+'</h1><label for="busca">Buscar lançamentos</label><input type="search" id="busca" placeholder="Descrição, pessoa ou valor">';
+  h+='<div id="resBusca"></div>';
+  if(pode.historico())h+='<h2>Histórico</h2><div class="lista">'+(D.ativ.length?D.ativ.slice(0,150).map(a=>'<'+(a.ref?'button data-a="verReg" data-id="'+a.ref+'"':'div')+' class="item"><span class="t"><b style="font-weight:500">'+esc(a.txt)+'</b><small>'+new Date(a.em).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})+'</small></span></'+(a.ref?'button':'div')+'>').join(''):'<div class="vazio">Sem atividade.</div>')+'</div>';
   main.innerHTML=h;
+  if(!pode.historico())$('#busca').focus();
   $('#busca').oninput=e=>{const q=e.target.value.trim().toLowerCase();if(!q){$('#resBusca').innerHTML='';return}
     const rs=D.regs.filter(r=>{const s=[r.desc,r.nota,(r.tipo==='pag'||r.tipo==='saldo')?nome(r.de)+' '+nome(r.para):'',...Object.keys(r.pag||{}).map(nome),...Object.keys(r.part||{}).map(nome),paraCampo(r.valor),r.grupo&&grupo(r.grupo)?grupo(r.grupo).nome:''].join(' ').toLowerCase();return s.includes(q)});
     $('#resBusca').innerHTML='<h2>Resultados ('+rs.length+')</h2>'+listaRegs(rs.slice(0,100))}}
@@ -498,13 +517,23 @@ dlg.addEventListener('cancel',e=>{e.preventDefault();fechar()});
 
 /* ------------------------------ pessoas e grupos ------------------------------ */
 function formPessoa(p,depois){
-  abrir(p?'Editar pessoa':'Nova pessoa','<label for="pNome">Nome</label><input id="pNome" autocomplete="off" value="'+esc(p?p.nome:'')+'"><label for="pObs">Observação (opcional)</label><input id="pObs" value="'+esc(p&&p.obs||'')+'" placeholder="Ex.: chave Pix">'+
-    (p?'<p class="small mute" style="margin-top:14px">'+(D.regs.some(r=>!r.excluido&&(r.tipo==='desp'?(p.id in r.pag||p.id in r.part):(r.de===p.id||r.para===p.id)))?'Esta pessoa tem lançamentos e não pode ser removida.':'Sem lançamentos: pode ser removida.')+'</p>':'')+'<p class="erro" id="pErro"></p>',
-    (p&&!D.regs.some(r=>!r.excluido&&(r.tipo==='desp'?(p.id in r.pag||p.id in r.part):(r.de===p.id||r.para===p.id)))?'<button class="btn del" id="pDel">Remover</button><span class="sp"></span>':'')+'<button class="btn alt" data-a="fechar">Cancelar</button><button class="btn" id="pOk">Salvar</button>');
+  const temLanc=p&&D.regs.some(r=>!r.excluido&&(r.tipo==='desp'?(p.id in r.pag||p.id in r.part):(r.de===p.id||r.para===p.id)));
+  const eu=p&&p.id===EU,podeEmail=pode.mudarEmail(p);
+  abrir(eu?'Seu cadastro':p?'Editar pessoa':'Nova pessoa','<label for="pNome">Nome</label><input id="pNome" autocomplete="off" value="'+esc(p?(eu&&p.nome==='Você'?'':p.nome):'')+'">'+
+    '<label for="pEmail">E-mail Google (Gmail)</label><input id="pEmail" type="email" inputmode="email" autocomplete="off" value="'+esc(p&&p.email||'')+'" placeholder="nome@gmail.com"'+(podeEmail?'':' disabled')+'>'+
+    '<p class="small mute" style="margin:4px 0 0">'+(eu?'É com esta conta que você entra.':'Com o e-mail, a pessoa entra no SplitApp pelo Google e vê os grupos de que participa: lança despesas e acertos, cria grupos e gera relatórios. O histórico de alterações não aparece para ela.')+'</p>'+
+    '<label for="pPix">Chave Pix</label><input id="pPix" autocomplete="off" value="'+esc(p&&(p.pix||p.obs)||'')+'" placeholder="CPF, e-mail, telefone ou chave aleatória">'+
+    (p&&!eu&&pode.removerPessoa()?'<p class="small mute" style="margin-top:14px">'+(temLanc?'Esta pessoa tem lançamentos e não pode ser removida.':'Sem lançamentos: pode ser removida.')+'</p>':'')+'<p class="erro" id="pErro"></p>',
+    (p&&!eu&&!temLanc&&pode.removerPessoa()?'<button class="btn del" id="pDel">Remover</button><span class="sp"></span>':'')+'<button class="btn alt" data-a="fechar">Cancelar</button><button class="btn" id="pOk">Salvar</button>');
   $('#pNome').focus();
-  $('#pOk').onclick=()=>{const n=$('#pNome').value.trim();if(!n){$('#pErro').textContent='Informe o nome.';return}
+  $('#pOk').onclick=()=>{const n=$('#pNome').value.trim(),em=$('#pEmail').value.trim().toLowerCase(),pix=$('#pPix').value.trim();
+    if(!n){$('#pErro').textContent='Informe o nome.';return}
     if(D.pessoas.some(x=>x.nome.toLowerCase()===n.toLowerCase()&&(!p||x.id!==p.id))){$('#pErro').textContent='Já existe alguém com esse nome.';return}
-    let id;if(p){p.nome=n;p.obs=$('#pObs').value.trim();id=p.id;log('Pessoa editada: '+n)}else{id=uid();D.pessoas.push({id,nome:n,obs:$('#pObs').value.trim()});log('Pessoa adicionada: '+n)}
+    if(podeEmail&&em){if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)){$('#pErro').textContent='E-mail inválido.';return}
+      if([...D.pessoas,D.meuPerfil].some(x=>x&&(x.email||'').toLowerCase()===em&&(!p||x.id!==p.id))){$('#pErro').textContent='Este e-mail já está cadastrado para outra pessoa.';return}}
+    let id;
+    if(p){p.nome=n;if(podeEmail)p.email=em;p.pix=pix;delete p.obs;id=p.id;log((eu?'Cadastro próprio editado: ':'Pessoa editada: ')+n)}
+    else{id=uid();D.pessoas.push({id,nome:n,email:em,pix,criadoPor:REM.uid});log('Pessoa adicionada: '+n+(em?' (com acesso)':''))}
     salvar();fechar();if(depois)depois(id);else render()};
   const del=$('#pDel');if(del)del.onclick=()=>{D.pessoas=D.pessoas.filter(x=>x.id!==p.id);D.grupos.forEach(g=>g.membros=g.membros.filter(m=>m!==p.id));log('Pessoa removida: '+p.nome);salvar();fechar();location.hash='#/amigos';render()};
   $('#pNome').onkeydown=e=>{if(e.key==='Enter')$('#pOk').click()}}
@@ -516,10 +545,10 @@ function formGrupo(){
     '<button class="btn alt" data-a="fechar">Cancelar</button><button class="btn" id="gOk">Criar grupo</button>');
   $('#gNome').focus();
   $('#gChips').onclick=e=>{const b=e.target.closest('.chip');if(!b||b.disabled)return;const id=b.dataset.id;sel.has(id)?sel.delete(id):sel.add(id);b.setAttribute('aria-pressed',sel.has(id))};
-  const add=()=>{const n=$('#gNova').value.trim();if(!n)return;let p=D.pessoas.find(x=>x.nome.toLowerCase()===n.toLowerCase());if(!p){p={id:uid(),nome:n};D.pessoas.push(p);log('Pessoa adicionada: '+n)}sel.add(p.id);$('#gNova').value='';$('#gChips').innerHTML=chips();$('#gNova').focus()};
+  const add=()=>{const n=$('#gNova').value.trim();if(!n)return;let p=D.pessoas.find(x=>x.nome.toLowerCase()===n.toLowerCase());if(!p){p={id:uid(),nome:n,criadoPor:REM.uid};D.pessoas.push(p);log('Pessoa adicionada: '+n)}sel.add(p.id);$('#gNova').value='';$('#gChips').innerHTML=chips();$('#gNova').focus()};
   $('#gAdd').onclick=add;$('#gNova').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();add()}};
   $('#gOk').onclick=()=>{const n=$('#gNome').value.trim();if(!n){$('#gErro').textContent='Dê um nome ao grupo.';return}if(sel.size<2){$('#gErro').textContent='Inclua pelo menos mais uma pessoa.';return}
-    const g={id:uid(),nome:n,tipo:$('#gTipo').value,moeda:$('#gMoeda').value,membros:[...sel],simplificar:true,criado:Date.now()};D.grupos.push(g);log('Grupo criado: '+n);salvar();fechar();location.hash='#/g/'+g.id}}
+    const g={id:uid(),nome:n,tipo:$('#gTipo').value,moeda:$('#gMoeda').value,membros:[...sel],simplificar:true,criado:Date.now(),criadoPor:REM.uid};D.grupos.push(g);log('Grupo criado: '+n);salvar();fechar();location.hash='#/g/'+g.id}}
 
 /* ------------------------------ conversão (print, manual, referência) ------------------------------ */
 // widget reutilizável; obter() devolve {de, para, valor}
@@ -560,19 +589,17 @@ function convWidget(px,obter){
   $('#'+px+'Ref').onclick=async()=>{const o=obter();const b=$('#'+px+'Ref');b.disabled=true;b.textContent='Buscando…';
     try{const t=await cotacao(o.de,o.para);taxa.value=fmtTaxa(+t.taxa.toFixed(6));W.totalFixo=null;W.origem='referência';W.detalhe=t.fonte;$('#'+px+'Origem').textContent='Origem: cotação de referência ('+t.fonte+'), sem tarifas.';atual()}
     catch(e){$('#'+px+'Origem').textContent='Não consegui buscar a cotação agora.'}b.disabled=false;b.textContent='Cotação de referência'};
-  // Wise em tempo real: com valor, cota a compra da moeda (custo com tarifa); sem valor, só o câmbio comercial
-  $('#'+px+'Wise').onclick=async()=>{const o=obter(),b=$('#'+px+'Wise'),res=$('#'+px+'WiseRes');b.disabled=true;b.textContent='Consultando o Wise…';res.innerHTML='';
-    try{const V=o.valor>0?o.valor:null;
-      const [q]=await wiseCotar([V?{de:o.para,para:o.de,valor:V/100,lado:'destino'}:{de:o.de,para:o.para}]);
-      if(!q||!q.ok)throw new Error(q&&q.erro||'sem cotação');
-      const com=V?1/q.taxa:q.taxa,hora=new Date(q.criado).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'});
-      const ops=[];
-      if(V&&q.valor_origem)ops.push({tot:Math.round(q.valor_origem*100),taxa:q.valor_origem*100/V,rot:'Compra pelo Wise, já com a tarifa: '+fmt(Math.round(q.valor_origem*100),o.para)+' por '+fmt(V,o.de)+(q.tarifa!=null?' (tarifa '+fmt(Math.round(q.tarifa*100),o.para)+')':'')});
-      ops.push({tot:null,taxa:com,rot:'Câmbio comercial do Wise: 1 '+o.de+' = '+fmtTaxa(+com.toFixed(6))+' '+o.para});
-      res.innerHTML='<div role="radiogroup" aria-label="Cotação do Wise">'+ops.map((op,i)=>'<label class="opc"><input type="radio" name="'+px+'WOp" value="'+i+'"'+(i===0?' checked':'')+'><span>'+esc(op.rot)+'</span></label>').join('')+'</div><p class="small mute" style="margin:0">Cotação do Wise de '+hora+'.</p>';
-      const usar=i=>{const op=ops[i];taxa.value=fmtTaxa(+op.taxa.toFixed(6));W.totalFixo=op.tot;if(op.tot!=null)tot.value=paraCampo(op.tot);W.origem='Wise';W.detalhe=op.rot+' · '+hora;$('#'+px+'Origem').textContent='Origem: Wise. '+W.detalhe;atual()};
-      res.querySelectorAll('input[type=radio]').forEach(r=>r.onchange=()=>usar(+r.value));usar(0)}
-    catch(e){res.innerHTML='<p class="aviso">Não consegui a cotação do Wise agora ('+esc(e.message||'erro')+'). Tente de novo ou use a Referência.</p>'}
+  // Wise em tempo real: sempre a compra da moeda pelo Wise, já com a tarifa (pede o valor da despesa)
+  $('#'+px+'Wise').onclick=async()=>{const o=obter(),b=$('#'+px+'Wise'),res=$('#'+px+'WiseRes');res.innerHTML='';
+    if(!(o.valor>0)){res.innerHTML='<p class="aviso">Informe o valor primeiro: a cotação do Wise é a compra exata desse valor, com a tarifa.</p>';return}
+    b.disabled=true;b.textContent='Consultando o Wise…';
+    try{const[q]=await wiseCotar([{de:o.para,para:o.de,valor:o.valor/100,lado:'destino'}]);
+      if(!q||!q.ok||!q.valor_origem)throw new Error(q&&q.erro||'sem cotação');
+      const tot=Math.round(q.valor_origem*100),hora=new Date(q.criado).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'});
+      taxa.value=fmtTaxa(+(tot/o.valor).toFixed(6));W.totalFixo=tot;$('#'+px+'Tot').value=paraCampo(tot);W.origem='Wise';
+      W.detalhe='Compra de '+fmt(o.valor,o.de)+' no Wise: '+fmt(tot,o.para)+(q.tarifa!=null?', com tarifa de '+fmt(Math.round(q.tarifa*100),o.para):'')+' · '+hora;
+      $('#'+px+'Origem').textContent='Origem: Wise. '+W.detalhe;atual()}
+    catch(e){res.innerHTML='<p class="aviso">Não consegui a cotação do Wise agora ('+esc(e.message||'erro')+'). Tente de novo, envie o print ou use a Referência.</p>'}
     b.disabled=false;b.textContent='Cotação Wise agora'};
   W.atual=atual;
   W.carregar=c=>{if(!c){on.checked=true;return}on.checked=true;taxa.value=fmtTaxa(c.taxa);W.origem=c.origem||'manual';W.detalhe=c.detalhe||'';W.totalFixo=c.total!=null?c.total:null;if(c.total!=null)tot.value=paraCampo(c.total);$('#'+px+'Origem').textContent=c.origem?'Origem: '+c.origem+(c.detalhe?'. '+c.detalhe:''):''};
@@ -606,7 +633,7 @@ async function wiseCotar(pedidos){if(window.__WISE_TESTE)return window.__WISE_TE
 async function comprimir(f){const bmp=await createImageBitmap(f);const e=Math.min(1,1080/bmp.width);const w=Math.round(bmp.width*e),h=Math.round(bmp.height*e);
   const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(bmp,0,0,w,h);
   let q=.8,d=c.toDataURL('image/jpeg',q);while(d.length>1500000&&q>.4){q-=.15;d=c.toDataURL('image/jpeg',q)}return{dados:d,largura:w,altura:h}}
-async function guardarImagem(f,tipo){const im=await comprimir(f);return REM.salvarImagem({tipo,nome:(f.name||'print').slice(0,120),mime:'image/jpeg',...im})}
+async function guardarImagem(f,tipo,grupo){const im=await comprimir(f);return REM.salvarImagem({tipo,grupo:grupo||null,nome:(f.name||'print').slice(0,120),mime:'image/jpeg',...im})}
 const _imgs={};async function lerImagem(id){return _imgs[id]=_imgs[id]||REM.lerImagem(id)}
 function verImagem(id,voltar){abrir('Print','<p class="small mute" id="imgSt">Carregando…</p><div id="imgBox"></div>',(voltar?'<button class="btn alt" id="imgVolta">Voltar</button>':'')+'<button class="btn" data-a="fechar">Fechar</button>');
   if(voltar)$('#imgVolta').onclick=voltar;
@@ -678,7 +705,7 @@ function formDespesa(r,gidIni,pidIni){
   $('#dGrupo').onchange=e=>{f.grupo=e.target.value||null;f.part=f.grupo?membros(f.grupo).slice():[EU];f.e={};moeda.value=moedaPadrao(f.grupo);chips();desenhar()};
   $('#dPart').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;const id=b.dataset.id;
     if(f.part.includes(id)){if(f.part.length<=1)return;f.part=f.part.filter(x=>x!==id)}else{f.part.push(id);if(f.e.ids&&!f.e.ids.includes(id))f.e.ids.push(id)}chips();desenhar()};
-  const addP=()=>{const n=$('#dNova').value.trim();if(!n)return;let p=D.pessoas.find(x=>x.nome.toLowerCase()===n.toLowerCase());if(!p){p={id:uid(),nome:n};D.pessoas.push(p);log('Pessoa adicionada: '+n)}if(!f.part.includes(p.id))f.part.push(p.id);if(f.e.ids&&!f.e.ids.includes(p.id))f.e.ids.push(p.id);$('#dNova').value='';chips();desenhar()};
+  const addP=()=>{const n=$('#dNova').value.trim();if(!n)return;let p=D.pessoas.find(x=>x.nome.toLowerCase()===n.toLowerCase());if(!p){p={id:uid(),nome:n,criadoPor:REM.uid};D.pessoas.push(p);log('Pessoa adicionada: '+n)}if(!f.part.includes(p.id))f.part.push(p.id);if(f.e.ids&&!f.e.ids.includes(p.id))f.e.ids.push(p.id);$('#dNova').value='';chips();desenhar()};
   $('#dAdd').onclick=addP;$('#dNova').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();addP()}};
   $('#dPagModo').onclick=e=>{const b=e.target.closest('button');if(!b)return;lerEntradas();f.pagModo=b.dataset.m;desenhar()};
   $('#dModo').onclick=e=>{const b=e.target.closest('button');if(!b)return;lerEntradas();f.modo=b.dataset.m;desenhar()};
@@ -696,7 +723,7 @@ function formDespesa(r,gidIni,pidIni){
     const reg=ed?r:{id:uid(),tipo:'desp',criado:Date.now(),coments:[]};
     Object.assign(reg,{grupo:f.grupo,desc,valor:t,moeda:moeda.value,data,cat:$('#dCat').value,pag,part:p.partes,div:{modo:f.modo,e:div.e},nota:$('#dNota').value.trim(),alterado:Date.now()});
     if(cv.conv){const img=reg.conv&&reg.conv.img;reg.conv=cv.conv;if(img&&!W.arquivo)reg.conv.img=img}else delete reg.conv;
-    if(reg.conv&&W.arquivo&&W.origem==='print')guardarImagem(W.arquivo,'conversao').then(id=>{reg.conv.img=id;salvar()}).catch(()=>{});
+    if(reg.conv&&W.arquivo&&W.origem==='print')guardarImagem(W.arquivo,'conversao',reg.grupo).then(id=>{reg.conv.img=id;salvar()}).catch(()=>{});
     if(rep){if(reg.rep!==rep||!reg.repProx)reg.repProx=proxData(data,rep);reg.rep=rep}else{delete reg.rep;delete reg.repProx}
     if(!ed)D.regs.push(reg);
     log((ed?'Despesa editada: ':'Despesa adicionada: ')+desc+' ('+fmt(t,reg.moeda)+(reg.conv?' → '+fmt(reg.conv.total,reg.conv.para):'')+')'+(f.grupo?' em '+grupo(f.grupo).nome:''),reg.id);
@@ -716,22 +743,23 @@ function formAcerto(opt){
   abrir('Acertar contas','<label for="aGrupo">Grupo</label><select id="aGrupo"><option value="">Sem grupo</option>'+D.grupos.filter(g=>!g.arquivado||g.id===gid).map(g=>'<option value="'+g.id+'"'+(g.id===gid?' selected':'')+'>'+esc(g.nome)+'</option>').join('')+'</select>'+
     '<div class="l2"><div><label for="aDe">Quem pagou</label><select id="aDe"></select></div><div><label for="aPara">Para quem</label><select id="aPara"></select></div></div>'+
     '<div class="l3"><div><label for="aValor">Valor</label><input id="aValor" class="valor" inputmode="decimal" autocomplete="off" value="'+(v?paraCampo(v):'')+'"></div><div><label for="aMoeda">Moeda</label><select id="aMoeda">'+opcoesMoeda(null,moedasUsadas())+'</select></div></div>'+
-    convHTML('ca')+'<label for="aData">Data</label><input type="date" id="aData" value="'+hoje()+'"><label for="aNota">Observação</label><input id="aNota" placeholder="Ex.: Pix"><p class="erro" id="aErro" role="alert"></p>',
+    '<div id="aPix"></div>'+convHTML('ca')+'<label for="aData">Data</label><input type="date" id="aData" value="'+hoje()+'"><label for="aNota">Observação</label><input id="aNota" placeholder="Ex.: Pix"><p class="erro" id="aErro" role="alert"></p>',
     '<button class="btn alt" data-a="fechar">Cancelar</button><button class="btn" id="aOk">Registrar pagamento</button>');
   const sDe=$('#aDe'),sPara=$('#aPara'),moeda=$('#aMoeda');
   const enche=()=>{const ids=pessoasCtx();sDe.innerHTML=ops(ids);sPara.innerHTML=ops(ids);if(ids.includes(de))sDe.value=de;if(ids.includes(para))sPara.value=para;else sPara.value=ids.find(x=>x!==sDe.value)||ids[0]};
-  enche();moeda.value=m||moedaPadrao(gid);
+  const pixPara=()=>{$('#aPix').innerHTML=pixHTML(pessoa(sPara.value))};
+  enche();pixPara();sPara.addEventListener('change',pixPara);moeda.value=m||moedaPadrao(gid);
   const W=convWidget('ca',()=>({de:moeda.value,para:moedaPadrao(gid),valor:lerCentavos($('#aValor').value)}));
   W.preencher=c=>{$('#aValor').value=paraCampo(c)};
   W.atual();
-  $('#aGrupo').onchange=e=>{gid=e.target.value||null;de=sDe.value;para=sPara.value;enche();W.atual()};
+  $('#aGrupo').onchange=e=>{gid=e.target.value||null;de=sDe.value;para=sPara.value;enche();pixPara();W.atual()};
   moeda.onchange=W.atual;$('#aValor').oninput=W.atual;
   $('#aOk').onclick=()=>{const err=$('#aErro');const val=lerCentavos($('#aValor').value);
     if(sDe.value===sPara.value){err.textContent='Escolha duas pessoas diferentes.';return}if(!isFinite(val)||val<=0){err.textContent='Informe o valor.';return}
     const cv=W.ler();if(cv.erro){err.textContent=cv.erro;return}
     const reg={id:uid(),tipo:'pag',grupo:gid,de:sDe.value,para:sPara.value,valor:val,moeda:moeda.value,data:$('#aData').value||hoje(),nota:$('#aNota').value.trim(),criado:Date.now(),coments:[]};
     if(cv.conv)reg.conv=cv.conv;D.regs.push(reg);
-    if(reg.conv&&W.arquivo&&W.origem==='print')guardarImagem(W.arquivo,'conversao').then(id=>{reg.conv.img=id;salvar()}).catch(()=>{});
+    if(reg.conv&&W.arquivo&&W.origem==='print')guardarImagem(W.arquivo,'conversao',reg.grupo).then(id=>{reg.conv.img=id;salvar()}).catch(()=>{});
     log(nome(reg.de)+' pagou '+fmt(val,reg.moeda)+' a '+nomeObj(reg.para)+(gid?' em '+grupo(gid).nome:''),reg.id);salvar();fechar();render()}}
 
 /* ------------------------------ converter saldos do grupo ------------------------------ */
@@ -802,8 +830,8 @@ function formImportarSw(gidIni){
     D.cfg.meuNome=S.eu;
     const ids={[S.eu]:EU};
     for(const n of S.nomes){if(n===S.eu)continue;let v=S.map[n];
-      if(!v||v==='+'){const ex=D.pessoas.find(p=>normNome(p.nome)===normNome(n));if(ex)v=ex.id;else{v=uid();D.pessoas.push({id:v,nome:n});log('Pessoa adicionada: '+n)}}ids[n]=v}
-    if(!gid){const g={id:uid(),nome:$('#iNome').value.trim(),tipo:'Viagem',moeda:$('#iMoeda').value,membros:[...new Set(Object.values(ids))],simplificar:false,criado:Date.now()};
+      if(!v||v==='+'){const ex=D.pessoas.find(p=>normNome(p.nome)===normNome(n));if(ex)v=ex.id;else{v=uid();D.pessoas.push({id:v,nome:n,criadoPor:REM.uid});log('Pessoa adicionada: '+n)}}ids[n]=v}
+    if(!gid){const g={id:uid(),nome:$('#iNome').value.trim(),tipo:'Viagem',moeda:$('#iMoeda').value,membros:[...new Set(Object.values(ids))],simplificar:false,criado:Date.now(),criadoPor:REM.uid};
       if(!g.membros.includes(EU))g.membros.unshift(EU);D.grupos.push(g);gid=g.id;log('Grupo criado na importação: '+g.nome)}
     else{const g=grupo(gid);for(const id of Object.values(ids))if(!g.membros.includes(id))g.membros.push(id);
       if($('#iSubst')&&$('#iSubst').checked)D.regs.forEach(r=>{if(r.grupo===gid&&r.tipo==='saldo'&&!r.excluido)r.excluido=true})}
@@ -812,7 +840,7 @@ function formImportarSw(gidIni){
       D.regs.push({id:uid(),tipo:'saldo',grupo:gid,de,para,valor:x.valor,moeda:x.moeda,data,origem:'Splitwise',lote,criado:agora+n,coments:[]});n++});
     D.lotes=D.lotes||{};D.lotes[lote]={origem:'Splitwise',grupo:gid,criado:agora,imgs:[]};
     log(n+' saldos importados do Splitwise em '+grupo(gid).nome);salvar();
-    (async()=>{const st=$('#salvo');for(const f of S.files){try{st.textContent='guardando prints…';D.lotes[lote].imgs.push(await guardarImagem(f,'splitwise'))}catch(e){}}salvar()})();fechar();location.hash='#/g/'+gid+'/saldos';render()};
+    (async()=>{const st=$('#salvo');for(const f of S.files){try{st.textContent='guardando prints…';D.lotes[lote].imgs.push(await guardarImagem(f,'splitwise',gid))}catch(e){}}salvar()})();fechar();location.hash='#/g/'+gid+'/saldos';render()};
 }
 function verLote(lote){
   const rs=D.regs.filter(r=>r.lote===lote);if(!rs.length)return;const g=rs[0].grupo?grupo(rs[0].grupo):null,exc=rs.every(r=>r.excluido);
@@ -826,30 +854,29 @@ function verLote(lote){
     $('.db').prepend(box);box.querySelectorAll('[data-img]').forEach(b=>b.onclick=()=>verImagem(b.dataset.img,()=>verLote(lote)));
     $('#lArq').onchange=async e=>{const fs=[...e.target.files];e.target.value='';if(!fs.length)return;
       D.lotes=D.lotes||{};const Lx=D.lotes[lote]=D.lotes[lote]||{origem:rs[0].origem||'Splitwise',grupo:rs[0].grupo||null,criado:rs[0].criado||Date.now(),imgs:[]};Lx.imgs=Lx.imgs||[];let ok=0;
-      for(let i=0;i<fs.length;i++){$('#lSt').textContent='Guardando print '+(i+1)+' de '+fs.length+'…';try{Lx.imgs.push(await guardarImagem(fs[i],'splitwise'));ok++}catch(err){}}
+      for(let i=0;i<fs.length;i++){$('#lSt').textContent='Guardando print '+(i+1)+' de '+fs.length+'…';try{Lx.imgs.push(await guardarImagem(fs[i],'splitwise',Lx.grupo));ok++}catch(err){}}
       if(ok){log(ok+' print'+(ok>1?'s':'')+' anexado'+(ok>1?'s':'')+' à importação do Splitwise');salvar()}
       if(ok<fs.length)$('#lSt').textContent='Não consegui guardar '+(fs.length-ok)+' print(s).';else verLote(lote)} }
   if($('#lDel'))$('#lDel').onclick=()=>{if(!confirm('Excluir os '+rs.length+' saldos desta importação? Dá para restaurar depois.'))return;rs.forEach(r=>r.excluido=true);log('Importação do Splitwise excluída ('+rs.length+' saldos)');salvar();fechar();render()};
   if($('#lRest'))$('#lRest').onclick=()=>{rs.forEach(r=>delete r.excluido);log('Importação do Splitwise restaurada ('+rs.length+' saldos)');salvar();fechar();render()}}
 
 /* ------------------------------ relatório consolidado ------------------------------ */
-let REL={escopo:null,pessoa:'todos',moeda:null,tarifa:true};
+let REL={escopo:null,pessoa:'todos',moeda:null};
 function vRelatorio(gIni){
-  if(gIni&&grupo(gIni))REL.escopo=gIni;if(!REL.escopo)REL.escopo='todos';if(!REL.moeda)REL.moeda=D.cfg.moeda||'BRL';
+  if(gIni&&grupo(gIni))REL.escopo=gIni;if(!REL.escopo||(REL.escopo!=='todos'&&!grupo(REL.escopo)))REL.escopo='todos';if(!REL.moeda)REL.moeda=D.cfg.moeda||'BRL';
   const pessoasDo=e=>e==='todos'?[EU,...D.pessoas.map(p=>p.id)]:(grupo(e)?grupo(e).membros:[EU]);
-  let h='<h1>Relatório</h1><p class="mute small">Saldos de cada pessoa em cada moeda, convertidos para uma moeda só pela cotação do Wise em tempo real.</p>'+
+  let h='<h1>Relatório</h1><p class="mute small">Saldo de cada pessoa em cada moeda, convertido pela compra no Wise em tempo real, já com a tarifa.</p>'+
     '<div class="card" id="relForm"><div class="l2"><div><label for="rEsc">Grupo</label><select id="rEsc"><option value="todos">Todos os grupos</option>'+D.grupos.map(g=>'<option value="'+g.id+'"'+(g.id===REL.escopo?' selected':'')+'>'+esc(g.nome)+'</option>').join('')+'</select></div>'+
     '<div><label for="rPes">Pessoa</label><select id="rPes"></select></div></div>'+
-    '<div class="l2"><div><label for="rMoe">Consolidar em</label><select id="rMoe">'+opcoesMoeda(REL.moeda,moedasUsadas())+'</select></div><div style="display:flex;align-items:flex-end"><label class="opc" style="margin:0 0 10px"><input type="checkbox" id="rTar"'+(REL.tarifa?' checked':'')+'> <span>Incluir a tarifa do Wise</span></label></div></div>'+
+    '<label for="rMoe">Consolidar em</label><select id="rMoe">'+opcoesMoeda(REL.moeda,moedasUsadas())+'</select>'+
     '<div class="acoes"><button class="btn" id="rGerar">Gerar relatório</button></div></div><div id="relRes" class="rel"></div>';
   const salvos=(D.relatorios||[]);
   if(salvos.length)h+='<div class="semimp"><h2>Relatórios guardados</h2><div class="lista">'+salvos.map((x,i)=>'<button class="item" data-rel="'+i+'"><span class="t"><b>'+esc(x.titulo)+'</b><small>'+new Date(x.em).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})+'</small></span></button>').join('')+'</div></div>';
   main.innerHTML=h;
-  if(REL.escopo!=='todos')$('#rEsc').value=REL.escopo;
   const pes=()=>{const ids=pessoasDo($('#rEsc').value);if(REL.pessoa!=='todos'&&!ids.includes(REL.pessoa))REL.pessoa='todos';
-    $('#rPes').innerHTML='<option value="todos">Todas (consolidado de cada uma)</option>'+ids.map(id=>'<option value="'+id+'"'+(id===REL.pessoa?' selected':'')+'>'+esc(nome(id))+'</option>').join('')};
+    $('#rPes').innerHTML='<option value="todos">Todas</option>'+ids.map(id=>'<option value="'+id+'"'+(id===REL.pessoa?' selected':'')+'>'+esc(nome(id))+'</option>').join('')};
   pes();$('#rEsc').onchange=()=>{REL.escopo=$('#rEsc').value;pes()};
-  $('#rPes').onchange=()=>REL.pessoa=$('#rPes').value;$('#rMoe').onchange=()=>REL.moeda=$('#rMoe').value;$('#rTar').onchange=()=>REL.tarifa=$('#rTar').checked;
+  $('#rPes').onchange=()=>REL.pessoa=$('#rPes').value;$('#rMoe').onchange=()=>REL.moeda=$('#rMoe').value;
   $('#rGerar').onclick=gerarRelatorio;
   main.querySelectorAll('[data-rel]').forEach(b=>b.onclick=()=>{const x=(D.relatorios||[])[+b.dataset.rel];if(x){$('#relRes').innerHTML=htmlRelatorio(x,true);ligarRelatorio(x,+b.dataset.rel);$('#relRes').scrollIntoView()}})}
 async function gerarRelatorio(){
@@ -862,64 +889,54 @@ async function gerarRelatorio(){
       for(const x of st.rel)rel.push({...x,ctx:cid})}
     let pessoas=REL.pessoa==='todos'?Object.keys(liq).filter(p=>moedasDe(liq[p]).length):[REL.pessoa];
     pessoas.sort((a,b)=>a===EU?-1:b===EU?1:nome(a).localeCompare(nome(b),'pt-BR'));
-    const moedas=[...new Set(pessoas.flatMap(p=>moedasDe(liq[p]||{})))].filter(m=>m!==T);
-    // base: câmbio comercial do Wise para cada moeda; se o Wise não cotar, referência pública
-    const base={};
-    if(moedas.length){let qs=[];try{qs=await wiseCotar(moedas.map(m=>({de:m,para:T})))}catch(e){qs=[]}
-      for(const[i,m]of moedas.entries()){const q=qs[i];
-        if(q&&q.ok)base[m]={taxa:q.taxa,fonte:'Wise',hora:q.criado};
-        else{try{const r=await cotacao(m,T);base[m]={taxa:r.taxa,fonte:'Referência ('+r.fonte+')',hora:new Date().toISOString(),aviso:q&&q.erro}}catch(e){base[m]={taxa:null,fonte:'sem cotação',aviso:q&&q.erro}}}}}
-    // com tarifa: quanto custa comprar a moeda (dívidas) ou quanto rende vender (créditos), pelo Wise
     const linhas=[];for(const p of pessoas)for(const m of moedasDe(liq[p]||{}))linhas.push({p,moeda:m,saldo:liq[p][m]});
-    if(REL.tarifa){const ped=[],idx=[];
-      linhas.forEach((l,i)=>{if(l.moeda===T||!base[l.moeda]||base[l.moeda].fonte!=='Wise')return;
-        ped.push(l.saldo>0?{de:l.moeda,para:T,valor:l.saldo/100,lado:'origem'}:{de:T,para:l.moeda,valor:-l.saldo/100,lado:'destino'});idx.push(i)});
-      if(ped.length){let qs=[];try{qs=await wiseCotar(ped)}catch(e){}
-        qs.forEach((q,k)=>{const l=linhas[idx[k]];if(!q||!q.ok)return;
-          l.tarifa=l.saldo>0?Math.round(q.valor_destino*100):-Math.round(q.valor_origem*100);l.taxaTar=Math.abs(l.tarifa/l.saldo);l.fee=q.tarifa}) }}
-    for(const l of linhas){if(l.moeda===T){l.taxa=1;l.conv=l.saldo;l.fonte='mesma moeda';if(REL.tarifa)l.tarifa=l.saldo;continue}
-      const b0=base[l.moeda];l.taxa=b0.taxa;l.fonte=b0.fonte;l.hora=b0.hora;l.conv=b0.taxa?Math.round(l.saldo*b0.taxa):null}
+    // cada saldo: quem deve compra a moeda no Wise (custo com tarifa); quem recebe vende no Wise (líquido da tarifa)
+    const ped=[],idx=[];
+    linhas.forEach((l,i)=>{if(l.moeda===T)return;ped.push(l.saldo>0?{de:l.moeda,para:T,valor:l.saldo/100,lado:'origem'}:{de:T,para:l.moeda,valor:-l.saldo/100,lado:'destino'});idx.push(i)});
+    let qs=[];if(ped.length){try{qs=await wiseCotar(ped)}catch(e){qs=[]}}
+    const ref={};
+    for(const[k,i]of idx.entries()){const l=linhas[i],q=qs[k];
+      if(q&&q.ok&&(l.saldo>0?q.valor_destino:q.valor_origem)){l.conv=l.saldo>0?Math.round(q.valor_destino*100):-Math.round(q.valor_origem*100);l.taxa=Math.abs(l.conv/l.saldo);l.fonte='Wise';l.hora=q.criado;l.tarifaWise=q.tarifa}
+      else{try{ref[l.moeda]=ref[l.moeda]||await cotacao(l.moeda,T);l.taxa=ref[l.moeda].taxa;l.conv=Math.round(l.saldo*l.taxa);l.fonte='Referência, sem tarifa ('+ref[l.moeda].fonte+')';l.hora=new Date().toISOString();l.aviso=q&&q.erro}
+        catch(e){l.conv=null;l.taxa=null;l.fonte='sem cotação';l.aviso=q&&q.erro}}}
+    for(const l of linhas)if(l.moeda===T){l.taxa=1;l.conv=l.saldo;l.fonte='mesma moeda'}
     const det={};if(pessoas.length===1){const p=pessoas[0];for(const x of rel){let o=null,v=0;if(x.de===p){o=x.para;v=-x.valor}else if(x.para===p){o=x.de;v=x.valor}if(!o)continue;
       det[o]=det[o]||{};det[o][x.moeda]=(det[o][x.moeda]||0)+v}}
     const R={titulo:(REL.pessoa==='todos'?'Todos':nome(REL.pessoa))+' · '+(esc0==='todos'?'todos os grupos':grupo(esc0).nome)+' · em '+T,em:Date.now(),
-      escopo:esc0==='todos'?'Todos os grupos':grupo(esc0).nome,moeda:T,tarifa:REL.tarifa,
-      pessoas:pessoas.map(p=>({id:p,nome:nome(p)})),linhas:linhas.map(l=>({...l,nome:nome(l.p)})),base,
+      escopo:esc0==='todos'?'Todos os grupos':grupo(esc0).nome,moeda:T,v:2,
+      pessoas:pessoas.map(p=>({id:p,nome:nome(p)})),linhas:linhas.map(l=>({...l,nome:nome(l.p)})),
       detalhe:Object.entries(det).map(([o,ms])=>({nome:nome(o),ms})).filter(x=>moedasDe(x.ms).length)};
     out.innerHTML=htmlRelatorio(R,false);ligarRelatorio(R,null);
   }catch(e){out.innerHTML='<p class="aviso">Não consegui gerar o relatório: '+esc(e.message||'erro')+'</p>'}
   b.disabled=false;b.textContent='Gerar relatório'}
 function htmlRelatorio(R,guardado){
   const T=R.moeda,hora=t=>t?new Date(t).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}):'';
-  // totais: somam o que tem cotação; "com tarifa" usa o comercial onde o Wise não deu a tarifa. Moedas sem cotação ficam de fora, com aviso.
-  const tot=id=>{const ls=R.linhas.filter(l=>l.p===id),ok=ls.filter(l=>l.conv!=null);
-    return{c:ok.reduce((a,l)=>a+l.conv,0),t:R.tarifa?ok.reduce((a,l)=>a+(l.tarifa!=null?l.tarifa:l.conv),0):null,fora:ls.filter(l=>l.conv==null).map(l=>l.moeda)}};
-  const nota=t=>t.fora.length?'<br><span class="small neg">sem '+t.fora.join(', ')+' (sem cotação)</span>':'';
-  const cls=v=>v>0?'pos':v<0?'neg':'';const sinal=(v,m)=>v==null?'–':'<span class="'+cls(v)+'">'+(v<0?'−':'')+fmt(Math.abs(v),m)+'</span>';
+  const cls=v=>v>0?'pos':v<0?'neg':'';
+  const sinal=(v,m)=>v==null?'–':'<span class="'+cls(v)+'">'+(v<0?'−':'')+fmt(Math.abs(v),m)+'</span>';
   const num=v=>v==null?'–':'<span class="'+cls(v)+'">'+(v<0?'−':'')+(Math.abs(v)/100).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+'</span>';
+  const tot=id=>{const ls=R.linhas.filter(l=>l.p===id);return{c:ls.filter(l=>l.conv!=null).reduce((a,l)=>a+l.conv,0),fora:ls.filter(l=>l.conv==null).map(l=>l.moeda),ref:ls.some(l=>/^Referência/.test(l.fonte||''))}};
+  const nota=t=>(t.fora.length?'<br><span class="small neg">sem '+t.fora.join(', ')+' (sem cotação)</span>':'')+(t.ref?'<br><span class="small mute">inclui taxa de referência</span>':'');
   let h='<div class="card"><b style="font-size:18px">'+esc(R.titulo)+'</b><br><span class="small mute">Gerado em '+hora(R.em)+(guardado?' (guardado)':'')+' · '+esc(R.escopo)+'</span>'+
-    '<p class="small" style="margin:8px 0 0"><b>Base de cálculo:</b> câmbio comercial do Wise no momento da geração (cotação pública em tempo real). '+(R.tarifa?'<b>Com tarifa</b>: quanto custa comprar no Wise a moeda que se deve, ou quanto rende vender no Wise a moeda que se tem a receber, pagando com saldo Wise. ':'')+'Valores positivos: a pessoa recebe; negativos: a pessoa paga.</p></div>';
+    '<p class="small" style="margin:8px 0 0"><b>Base de cálculo:</b> compra e venda das moedas no Wise, em tempo real, com a tarifa do Wise e pagamento com saldo Wise. Para quem deve, o valor é quanto custa comprar a moeda; para quem recebe, quanto rende vendê-la. A taxa mostrada é a efetiva (valor em '+T+' dividido pelo saldo). Se o Wise não cotar uma moeda, usa-se uma taxa de referência, sem tarifa, indicada na fonte. Positivo: a pessoa recebe; negativo: paga.</p></div>';
   if(!R.linhas.length)return h+'<div class="card mute">Ninguém tem saldo em aberto neste recorte.</div>';
-  const mbase=Object.keys(R.base);
-  if(mbase.length)h+='<h2>Taxas usadas</h2><div class="rolar"><table class="tab"><thead><tr><th>Moeda</th><th>1 unidade em '+T+'</th><th>Fonte</th></tr></thead><tbody>'+
-    mbase.map(m=>{const b=R.base[m];return'<tr><td>'+m+'<br><span class="small mute">'+esc(nomeMoeda(m))+'</span></td><td>'+(b.taxa?fmtTaxa(+b.taxa.toFixed(6)):'–')+'</td><td>'+esc(b.fonte)+(b.hora?'<br><span class="small mute">'+hora(b.hora)+'</span>':'')+(b.aviso?'<br><span class="small neg">'+esc(b.aviso)+'</span>':'')+'</td></tr>'}).join('')+'</tbody></table></div>';
-  if(R.pessoas.length>1){h+='<h2>Consolidado por pessoa</h2><div class="rolar"><table class="tab"><thead><tr><th>Pessoa</th><th>Em '+T+' (comercial)</th>'+(R.tarifa?'<th>Com tarifa Wise</th>':'')+'</tr></thead><tbody>'+
-    R.pessoas.map(p=>{const t=tot(p.id);return'<tr><td>'+esc(p.nome)+'</td><td>'+sinal(t.c,T)+nota(t)+'</td>'+(R.tarifa?'<td>'+sinal(t.t,T)+'</td>':'')+'</tr>'}).join('')+'</tbody></table></div>'}
+  if(R.pessoas.length>1)h+='<h2>Consolidado por pessoa</h2><div class="rolar"><table class="tab"><thead><tr><th>Pessoa</th><th>Em '+T+'</th></tr></thead><tbody>'+
+    R.pessoas.map(p=>{const t=tot(p.id);return'<tr><td>'+esc(p.nome)+'</td><td>'+sinal(t.c,T)+nota(t)+'</td></tr>'}).join('')+'</tbody></table></div>';
   for(const p of R.pessoas){const ls=R.linhas.filter(l=>l.p===p.id),t=tot(p.id);
-    h+='<h2>'+esc(p.nome)+'</h2><div class="kpis"><div class="kpi"><span>Consolidado em '+T+'</span><b class="n '+cls(t.c)+'">'+(t.c==null?'–':(t.c<0?'−':'')+fmt(Math.abs(t.c),T))+'</b><span>'+(t.c>0?'a receber':t.c<0?'a pagar':'')+'</span>'+(t.fora.length?'<span class="neg">sem '+t.fora.join(', ')+' (sem cotação)</span>':'')+'</div>'+
-      (R.tarifa?'<div class="kpi"><span>Com tarifa do Wise</span><b class="n '+cls(t.t)+'">'+(t.t==null?'–':(t.t<0?'−':'')+fmt(Math.abs(t.t),T))+'</b></div>':'')+'</div>';
-    h+='<div class="rolar"><table class="tab"><thead><tr><th>Moeda</th><th>Saldo</th><th>Taxa</th><th>Em '+T+'</th>'+(R.tarifa?'<th>Com tarifa</th>':'')+'</tr></thead><tbody>'+
-      ls.map(l=>'<tr><td>'+l.moeda+'</td><td>'+num(l.saldo)+'</td><td>'+(l.taxa?fmtTaxa(+l.taxa.toFixed(6)):'–')+'<br><span class="small mute">'+esc(l.fonte||'')+'</span></td><td>'+num(l.conv)+'</td>'+(R.tarifa?'<td>'+num(l.tarifa)+(l.taxaTar&&l.moeda!==T?'<br><span class="small mute">ef. '+fmtTaxa(+l.taxaTar.toFixed(4))+'</span>':'')+'</td>':'')+'</tr>').join('')+
-      '</tbody><tfoot><tr><td>Total</td><td></td><td></td><td>'+num(t.c)+'</td>'+(R.tarifa?'<td>'+num(t.t)+'</td>':'')+'</tr></tfoot></table></div>'}
+    h+='<h2>'+esc(p.nome)+'</h2><div class="kpis"><div class="kpi"><span>Consolidado em '+T+'</span><b class="n '+cls(t.c)+'">'+(t.c<0?'−':'')+fmt(Math.abs(t.c),T)+'</b><span>'+(t.c>0?'a receber':t.c<0?'a pagar':'quite')+'</span>'+(t.fora.length?'<span class="neg">sem '+t.fora.join(', ')+' (sem cotação)</span>':'')+'</div></div>';
+    h+='<div class="rolar"><table class="tab"><thead><tr><th>Moeda</th><th>Saldo</th><th>Taxa Wise</th><th>Em '+T+'</th></tr></thead><tbody>'+
+      ls.map(l=>'<tr><td>'+l.moeda+'</td><td>'+num(l.saldo)+'</td><td>'+(l.taxa?fmtTaxa(+l.taxa.toFixed(6)):'–')+'<br><span class="small mute">'+esc(l.fonte==='Wise'?'Wise'+(l.tarifaWise!=null?', tarifa '+fmt(Math.round(l.tarifaWise*100),l.saldo>0?l.moeda:T):''):(l.fonte||''))+'</span>'+(l.aviso?'<br><span class="small neg">'+esc(l.aviso)+'</span>':'')+'</td><td>'+num(l.conv)+'</td></tr>').join('')+
+      '</tbody><tfoot><tr><td>Total</td><td></td><td></td><td>'+num(t.c)+'</td></tr></tfoot></table></div>'}
   if(R.detalhe&&R.detalhe.length){h+='<h2>Com quem</h2><div class="rolar"><table class="tab"><thead><tr><th>Pessoa</th><th>Saldo de '+esc(R.pessoas[0].nome)+'</th></tr></thead><tbody>'+
     R.detalhe.map(d=>'<tr><td>'+esc(d.nome)+'</td><td>'+moedasDe(d.ms).map(m=>sinal(d.ms[m],m)+' <span class="small mute">'+(d.ms[m]>0?'a receber':'a pagar')+'</span>').join('<br>')+'</td></tr>').join('')+'</tbody></table></div>'}
+  const hs=R.linhas.map(l=>l.hora).filter(Boolean).sort();if(hs.length)h+='<p class="small mute">Cotações do Wise de '+hora(hs[0])+(hora(hs[hs.length-1])!==hora(hs[0])?' a '+hora(hs[hs.length-1]):'')+'.</p>';
   h+='<div class="acoes semimp"><button class="btn" data-ra="imprimir">Imprimir ou salvar PDF</button><button class="btn alt" data-ra="csv">Exportar CSV</button>'+(guardado?'<button class="btn del" data-ra="apagar">Apagar</button>':'<button class="btn alt" data-ra="guardar">Guardar relatório</button>')+'</div>';
   return h}
 function ligarRelatorio(R,i){
   $('#relRes').querySelectorAll('[data-ra]').forEach(b=>b.onclick=()=>{const a=b.dataset.ra;
     if(a==='imprimir')window.print();
     else if(a==='csv'){const q=x=>'"'+String(x==null?'':x).replace(/"/g,'""')+'"',n=c=>c==null?'':(c/100).toFixed(2).replace('.',',');
-      const ls=[['Pessoa','Moeda','Saldo','Taxa ('+R.moeda+' por unidade)','Fonte da taxa','Hora da cotação','Convertido em '+R.moeda,'Com tarifa Wise em '+R.moeda].map(q).join(';')];
-      for(const l of R.linhas)ls.push([l.nome,l.moeda,n(l.saldo),l.taxa?String(+l.taxa.toFixed(8)).replace('.',','):'',l.fonte,l.hora?new Date(l.hora).toLocaleString('pt-BR'):'',n(l.conv),n(l.tarifa)].map(q).join(';'));
+      const ls=[['Pessoa','Moeda','Saldo','Taxa efetiva ('+R.moeda+' por unidade)','Fonte','Tarifa Wise','Hora da cotação','Em '+R.moeda].map(q).join(';')];
+      for(const l of R.linhas)ls.push([l.nome,l.moeda,n(l.saldo),l.taxa?String(+l.taxa.toFixed(8)).replace('.',','):'',l.fonte,l.tarifaWise!=null?String(l.tarifaWise).replace('.',','):'',l.hora?new Date(l.hora).toLocaleString('pt-BR'):'',n(l.conv)].map(q).join(';'));
       const bl=new Blob(['﻿'+ls.join('\r\n')],{type:'text/csv;charset=utf-8'});const a2=document.createElement('a');a2.href=URL.createObjectURL(bl);a2.download='splitapp-relatorio.csv';document.body.append(a2);a2.click();a2.remove()}
     else if(a==='guardar'){D.relatorios=D.relatorios||[];D.relatorios.unshift(R);if(D.relatorios.length>30)D.relatorios.length=30;log('Relatório guardado: '+R.titulo);salvar();b.disabled=true;b.textContent='Guardado'}
     else if(a==='apagar'&&i!=null){if(!confirm('Apagar este relatório guardado?'))return;D.relatorios.splice(i,1);salvar();render()}})}
@@ -975,6 +992,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
   else if(a==='converterGrupo')formConverterGrupo(ds.g);
   else if(a==='importarSw')formImportarSw(ds.g||null);
   else if(a==='verLote')verLote(ds.lote);
+  else if(a==='copiarPix'){const t=ds.pix;(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>{b.textContent='Copiado'},()=>{prompt('Copie a chave Pix:',t)})}
   else if(a==='verImg')verImagem(ds.id,ds.volta?()=>verReg(ds.volta):null);
   else if(a==='verReg')verReg(ds.id);
   else if(a==='aba')location.hash='#/g/'+ds.g+'/'+ds.aba;
@@ -991,20 +1009,79 @@ window.SplitAppIniciar=iniciar;
 </script>
 
 <script type="module">
-// Acesso: login Google (Neon Auth) do projeto Neon "diztudo". Os dados ficam na tabela public.splitapp,
-// protegida por RLS: só a conta autorizada (tabela public.autorizados) lê e grava a própria linha.
+// Acesso: login Google (Neon Auth do projeto Neon "diztudo"). Entra o dono (kovags@gmail.com) e quem estiver cadastrado
+// como pessoa com o mesmo e-mail. Os dados ficam em tabelas com RLS (splitapp_pessoas, _grupos, _regs, _lotes, _ativ,
+// _imagens): cada pessoa recebe do banco só os grupos de que participa; o histórico (splitapp_ativ) só o dono lê.
+// Preferências de cada usuário (moeda, relatórios guardados) ficam na linha dele em public.splitapp.
 const DB='https://ep-little-poetry-b6g84hgd.c-2.sa-east-1.aws.neon.tech/neondb';
-const PERMITIDO='kovags@gmail.com';
+const DONO='kovags@gmail.com';
 const $=id=>document.getElementById(id);
 const gmsg=$('gateMsg'),gbtn=$('entrar');
 const st=t=>{$('salvo').textContent=t};
-// modo local, só para teste em localhost: dados no navegador, sem login
+const TABS={pessoas:'splitapp_pessoas',grupos:'splitapp_grupos',regs:'splitapp_regs',lotes:'splitapp_lotes'};
+const envolvidos=r=>r.tipo==='desp'?[...new Set([...Object.keys(r.pag||{}),...Object.keys(r.part||{})])]:(r.tipo==='pag'||r.tipo==='saldo')?[r.de,r.para]:[];
+function linhas(D){
+  const ps=[...D.pessoas,...(D.meuPerfil?[D.meuPerfil]:[])];
+  return{pessoas:ps.map(p=>[p.id,{id:p.id,nome:p.nome,email:(p.email||'').trim().toLowerCase()||null,pix:(p.pix||'').trim()||null,dados:p}]),
+    grupos:D.grupos.map(g=>[g.id,{id:g.id,membros:g.membros,dados:g}]),
+    regs:D.regs.map(r=>[r.id,{id:r.id,grupo:r.grupo||null,envolvidos:envolvidos(r),dados:r}]),
+    lotes:Object.entries(D.lotes||{}).map(([id,L])=>[id,{id,grupo:L.grupo||null,dados:L}])}}
+// sincronização por item: só o que mudou vai para o banco, na ordem pessoas → grupos → lançamentos → importações
+function motor(db,ini){
+  const base={},enviados=new WeakSet();let D=null,tm=null,salvando=Promise.resolve(),pend=false;
+  const marcarBase=()=>{const L=linhas(D);for(const t in L){base[t]={};for(const[id,row]of L[t])base[t][id]=JSON.stringify(row)}base.prefs=JSON.stringify({cfg:D.cfg,relatorios:D.relatorios||[]});D.ativ.forEach(a=>enviados.add(a))};
+  function montar(c){
+    const meu=c.pessoas.find(p=>(p.email||'').toLowerCase()===ini.email)||(ini.admin?{id:'eu',nome:'Diego Kovags',email:DONO,dados:{}}:null);
+    const pess=c.pessoas.map(p=>Object.assign({},p.dados||{},{id:p.id,nome:p.nome,email:p.email||'',pix:p.pix||''}));
+    D={v:2,meuPerfil:meu?Object.assign({},meu.dados||{},{id:meu.id,nome:meu.nome,email:meu.email||'',pix:meu.pix||''}):null,
+      pessoas:pess.filter(p=>!meu||p.id!==meu.id),grupos:c.grupos.map(g=>Object.assign({},g.dados,{id:g.id,membros:g.membros})),
+      regs:c.regs.map(r=>r.dados),lotes:Object.fromEntries(c.lotes.map(l=>[l.id,l.dados])),
+      ativ:c.ativ.map(a=>({em:Date.parse(a.em),txt:a.txt,ref:a.ref})).sort((a,b)=>b.em-a.em),
+      cfg:Object.assign({moeda:'BRL'},(c.prefs&&c.prefs.cfg)||{}),relatorios:(c.prefs&&c.prefs.relatorios)||[]};
+    marcarBase();return D}
+  async function enviar(){if(!D)return;pend=false;let falhou=false;st('salvando…');
+    const L=linhas(D);
+    for(const t of['pessoas','grupos','regs','lotes']){const atual=new Set();
+      for(const[id,row]of L[t]){atual.add(id);const js=JSON.stringify(row);if(base[t][id]===js)continue;
+        const ok=base[t][id]===undefined?await db.inserir(TABS[t],row):await db.atualizar(TABS[t],id,row);if(ok)base[t][id]=js;else falhou=true}
+      if(t==='pessoas'&&ini.admin)for(const id of Object.keys(base[t]))if(!atual.has(id)){if(await db.apagar(TABS[t],id))delete base[t][id];else falhou=true}}
+    const novos=D.ativ.filter(a=>!enviados.has(a));
+    if(novos.length){if(await db.inserir('splitapp_ativ',novos.slice().reverse().map(a=>({txt:a.txt,ref:a.ref||null,em:new Date(a.em).toISOString(),quem:ini.uid}))))novos.forEach(a=>enviados.add(a));else falhou=true}
+    const pf=JSON.stringify({cfg:D.cfg,relatorios:D.relatorios||[]});if(pf!==base.prefs){if(await db.prefs(JSON.parse(pf)))base.prefs=pf;else falhou=true}
+    if(falhou){st('falha ao salvar, tentando de novo');clearTimeout(tm);tm=setTimeout(flush,5000)}else st(ini.local?'salvo (local)':'salvo')}
+  function flush(){clearTimeout(tm);return salvando=salvando.then(enviar,enviar)}
+  return{montar,flush,pendente:()=>pend,
+    salvar(){pend=true;st('alterado');clearTimeout(tm);tm=setTimeout(flush,1200)},
+    async recarregar(){await flush();return montar(await db.carregar())}}}
+function abrirApp(db,ini,c){
+  const m=motor(db,ini);const dados=m.montar(c);
+  window.REMOTO={dados,email:ini.email,admin:ini.admin,uid:ini.uid,eu:dados.meuPerfil?dados.meuPerfil.id:'eu',local:!!ini.local,
+    flush:m.flush,salvar:()=>m.salvar(),pendente:m.pendente,recarregar:m.recarregar,
+    salvarImagem:im=>db.salvarImagem(im),lerImagem:id=>db.lerImagem(id)};
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')m.flush();else if(window.SplitAppAtualizar&&!m.pendente())window.SplitAppAtualizar()});
+  window.addEventListener('beforeunload',e=>{if(m.pendente()){m.flush();e.preventDefault()}});
+  $('gate').hidden=true;$('app').hidden=false;window.SplitAppIniciar(window.REMOTO)}
+
+// modo local, só para teste em localhost: tabelas no navegador e as mesmas regras de leitura do banco (?local=1&email=...)
 if(['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).has('local')){
-  let dados=null;try{dados=JSON.parse(localStorage.getItem('splitapp_local')||'null')}catch(e){}
-  window.REMOTO={dados,salvar(k,v){try{localStorage.setItem('splitapp_local',JSON.stringify(v))}catch(e){}st('salvo (local)')},flush(){},
-    async salvarImagem(im){const id='img'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);try{localStorage.setItem('splitapp_img_'+id,im.dados)}catch(e){throw e}return id},
+  const email=(new URLSearchParams(location.search).get('email')||DONO).toLowerCase(),uid='u_'+email,admin=email===DONO;
+  const T=t=>{try{return JSON.parse(localStorage.getItem('sa_'+t)||'[]')}catch(e){return[]}},G=(t,v)=>localStorage.setItem('sa_'+t,JSON.stringify(v));
+  const db={
+    async carregar(){const P=T('splitapp_pessoas'),Gs=T('splitapp_grupos'),R=T('splitapp_regs'),Lt=T('splitapp_lotes');
+      const eu=(P.find(p=>(p.email||'')===email)||{}).id;
+      const veG=g=>admin||g.membros.includes(eu),gv=new Set(Gs.filter(veG).map(g=>g.id));
+      const veR=r=>r.grupo?gv.has(r.grupo):(admin||r.envolvidos.includes(eu));
+      const veP=p=>admin||p.id===eu||Gs.some(g=>g.membros.includes(eu)&&g.membros.includes(p.id))||R.some(r=>!r.grupo&&r.envolvidos.includes(eu)&&r.envolvidos.includes(p.id))||p.criado_por===uid;
+      return{pessoas:P.filter(veP),grupos:Gs.filter(veG),regs:R.filter(veR),lotes:Lt.filter(l=>l.grupo?gv.has(l.grupo):admin),ativ:admin?T('splitapp_ativ'):[],prefs:JSON.parse(localStorage.getItem('sa_prefs_'+email)||'null')}},
+    async inserir(t,rows){const a=T(t);for(const r of[].concat(rows))a.push(Object.assign({criado_por:uid},r));G(t,a);return true},
+    async atualizar(t,id,row){const a=T(t),i=a.findIndex(x=>x.id===id);if(i<0)return false;a[i]=Object.assign(a[i],row);G(t,a);return true},
+    async apagar(t,id){G(t,T(t).filter(x=>x.id!==id));return true},
+    async prefs(o){localStorage.setItem('sa_prefs_'+email,JSON.stringify(o));return true},
+    async salvarImagem(im){const id='img'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);localStorage.setItem('splitapp_img_'+id,im.dados);return id},
     async lerImagem(id){const d=localStorage.getItem('splitapp_img_'+id);if(!d)throw new Error('não achei');return d}};
-  $('gate').hidden=true;$('app').hidden=false;$('sair').hidden=true;window.SplitAppIniciar(window.REMOTO);
+  const c=await db.carregar();
+  if(!admin&&!c.pessoas.some(p=>p.email===email)){gmsg.textContent='A conta '+email+' não tem acesso.'}
+  else{$('sair').hidden=true;abrirApp(db,{email,uid,admin,local:true},c)}
 }else{
 function pedirLogin(txt){gmsg.textContent=txt;gbtn.hidden=false;gbtn.disabled=false}
 let mod;
@@ -1018,33 +1095,27 @@ let sessao=null;
 try{const r=await client.auth.getSession();sessao=r&&r.data&&r.data.session?r.data:null}catch(e){}
 if(!sessao){pedirLogin('Acesso restrito. Entre com a sua conta Google.')}
 else{
-  const email=String(sessao.user&&sessao.user.email||'').toLowerCase();
-  if(email!==PERMITIDO){await client.auth.signOut().catch(()=>{});pedirLogin(`A conta ${email} não tem acesso a este sistema.`)}
-  else{
-    gmsg.textContent='Carregando seus dados…';
-    let r=await client.from('splitapp').select('dados').limit(1);
-    if(!r.error&&(!r.data||!r.data.length))r=await client.from('splitapp').insert({}).select('dados');
-    if(r.error||!r.data||!r.data.length){gmsg.textContent='Sem acesso aos dados. Tente sair e entrar de novo.'}
-    else{
-      const pend={};let tm=null,salvando=Promise.resolve();
-      async function enviar(){const body={...pend};for(const k in pend)delete pend[k];if(!Object.keys(body).length)return;
-        body.atualizado_em=new Date().toISOString();st('salvando…');
-        const u=await client.from('splitapp').update(JSON.parse(JSON.stringify(body))).not('user_id','is',null);
-        if(u.error){for(const k in body)if(k!=='atualizado_em'&&!(k in pend))pend[k]=body[k];st('falha ao salvar, tentando de novo');clearTimeout(tm);tm=setTimeout(flush,5000)}else st('salvo')}
-      function flush(){clearTimeout(tm);return salvando=salvando.then(enviar,enviar)}
-      window.REMOTO={dados:r.data[0].dados,email,flush,salvar(k,v){pend[k]=v;st('alterado');clearTimeout(tm);tm=setTimeout(flush,1200)},
-        // prints guardados à parte (tabela splitapp_imagens), carregados só quando abertos
-        async salvarImagem(im){const id='img'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-          const u=await client.from('splitapp_imagens').insert({id,tipo:im.tipo,nome:im.nome,mime:im.mime,largura:im.largura,altura:im.altura,dados:im.dados});
-          if(u.error)throw u.error;return id},
-        async lerImagem(id){const u=await client.from('splitapp_imagens').select('dados').eq('id',id).limit(1);if(u.error||!u.data||!u.data.length)throw u.error||new Error('não achei');return u.data[0].dados}};
-      try{if(window.registrar)window.registrar('entrou no SplitApp',{usuario:email})}catch(e){}
-      document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flush()});
-      window.addEventListener('beforeunload',e=>{if(Object.keys(pend).length){flush();e.preventDefault()}});
-      $('gate').hidden=true;$('app').hidden=false;
-      window.SplitAppIniciar(window.REMOTO);
-    }
-  }
+  const email=String(sessao.user&&sessao.user.email||'').toLowerCase(),uid=String(sessao.user&&sessao.user.id||''),admin=email===DONO;
+  const tudo=async(t,cols)=>{const r=await client.from(t).select(cols||'*');if(r.error)throw r.error;return r.data||[]};
+  const db={
+    async carregar(){const[pessoas,grupos,regs,lotes,ativ]=await Promise.all([tudo('splitapp_pessoas','id,nome,email,pix,dados'),tudo('splitapp_grupos','id,membros,dados'),
+        tudo('splitapp_regs','id,dados'),tudo('splitapp_lotes','id,grupo,dados'),admin?tudo('splitapp_ativ','em,txt,ref'):Promise.resolve([])]);
+      let p=await client.from('splitapp').select('dados').limit(1);
+      if(!p.error&&(!p.data||!p.data.length))p=await client.from('splitapp').insert({}).select('dados');
+      return{pessoas,grupos,regs,lotes,ativ,prefs:p.data&&p.data[0]?p.data[0].dados:null}},
+    async inserir(t,rows){const r=await client.from(t).insert(JSON.parse(JSON.stringify(rows)));if(r.error)console.warn(t,r.error);return!r.error},
+    async atualizar(t,id,row){const r=await client.from(t).update(JSON.parse(JSON.stringify(row))).eq('id',id);if(r.error)console.warn(t,r.error);return!r.error},
+    async apagar(t,id){const r=await client.from(t).delete().eq('id',id);return!r.error},
+    async prefs(o){const r=await client.from('splitapp').update({dados:o,atualizado_em:new Date().toISOString()}).eq('user_id',uid);return!r.error},
+    async salvarImagem(im){const id='img'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+      const u=await client.from('splitapp_imagens').insert({id,grupo:im.grupo||null,tipo:im.tipo,nome:im.nome,mime:im.mime,largura:im.largura,altura:im.altura,dados:im.dados});
+      if(u.error)throw u.error;return id},
+    async lerImagem(id){const u=await client.from('splitapp_imagens').select('dados').eq('id',id).limit(1);if(u.error||!u.data||!u.data.length)throw u.error||new Error('não achei');return u.data[0].dados}};
+  gmsg.textContent='Carregando…';
+  let c=null;try{c=await db.carregar()}catch(e){}
+  if(!c){gmsg.textContent='Não consegui carregar os dados. Tente sair e entrar de novo.';gbtn.hidden=false;gbtn.disabled=false}
+  else if(!admin&&!c.pessoas.some(p=>(p.email||'').toLowerCase()===email)){await client.auth.signOut().catch(()=>{});pedirLogin('A conta '+email+' não está cadastrada no SplitApp. Peça para quem te convidou cadastrar este e-mail.')}
+  else{try{if(window.registrar)window.registrar('entrou no SplitApp',{usuario:email})}catch(e){}abrirApp(db,{email,uid,admin},c)}
 }
 }
 </script>
