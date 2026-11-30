@@ -463,7 +463,10 @@ function vGrupo(C,gid,aba){
       return(meus.length?'<div class="small" style="margin-top:6px">'+meus.map(x=>'<div class="n">'+esc(nome(x.de))+' deve '+fmt(x.valor,x.moeda)+' a '+esc(nomeObj(x.para))+'</div>').join('')+'</div>':'')+
       (outros?'<div class="small mute" style="margin-top:6px">+ '+outros+' saldo'+(outros>1?'s':'')+' entre as outras pessoas. <a href="#/g/'+gid+'/saldos">Ver todos</a></div>':'')})()+'</div>';
   const multi=new Set();for(const p in st.liq)for(const m in st.liq[p])if(st.liq[p][m])multi.add(m);
-  h+='<div class="acoes"><button class="btn" data-a="novaDesp" data-g="'+gid+'">Adicionar despesa</button><button class="btn alt" data-a="acertar" data-g="'+gid+'">Acertar</button>'+(multi.size>1||[...multi].some(m=>m!==g.moeda)?'<button class="btn alt" data-a="converterGrupo" data-g="'+gid+'">Converter saldos</button>':'')+'<button class="btn alt" data-a="importarSw" data-g="'+gid+'">Importar do Splitwise</button><a class="btn alt" href="#/relatorio/g/'+gid+'" style="text-decoration:none">Relatório</a></div>';
+  h+='<div class="acoes"><button class="btn" data-a="novaDesp" data-g="'+gid+'">Adicionar despesa</button><button class="btn alt" data-a="acertar" data-g="'+gid+'">Acertar</button>'+(multi.size>1||[...multi].some(m=>m!==g.moeda)?'<button class="btn alt" data-a="converterGrupo" data-g="'+gid+'">Converter saldos</button>':'')+'<button class="btn alt" data-a="importarSw" data-g="'+gid+'">Importar do Splitwise</button><a class="btn alt" href="#/relatorio/g/'+gid+'" style="text-decoration:none">Relatório</a>'+(pode.configGrupo(g)?'<button class="btn alt" data-a="consolidar" data-g="'+gid+'">Consolidar lançamentos</button>':'')+'</div>';
+  if(g.consolidacao){const ok=consolidacaoValida(g),c=g.consolidacao,qd=new Date(c.em).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'});
+    h+='<p class="small" style="margin:-4px 0 10px"><b class="'+(ok?'pos':'neg')+'">'+(ok?'Lançamentos consolidados':'Consolidação desatualizada')+'</b> · câmbio congelado em '+qd+' ('+c.moeda+')'+(ok?'':'; houve lançamentos ou alterações depois. Os relatórios voltam a ser provisórios até consolidar de novo.')+'</p>'}
+  else h+='<p class="small mute" style="margin:-4px 0 10px">Lançamentos não consolidados: os relatórios deste grupo são provisórios.</p>';
   h+='<div class="seg" role="tablist">'+[['despesas','Lançamentos'],['saldos','Saldos'],['resumo','Resumo'],...(pode.configGrupo(g)?[['config','Configurar']]:[])].map(([k,t])=>'<button aria-pressed="'+(aba===k)+'" data-a="aba" data-g="'+gid+'" data-aba="'+k+'">'+t+'</button>').join('')+'</div>';
   const regs=D.regs.filter(r=>r.grupo===gid);
   if(aba==='despesas'){const vis=regs.filter(r=>!r.excluido),ex=regs.filter(r=>r.excluido);h+=listaRegs(vis);if(ex.length)h+='<details><summary>Excluídos ('+ex.length+')</summary>'+listaRegs(ex)+'</details>'}
@@ -875,7 +878,7 @@ function vRelatorio(gIni){
   let h='<h1>Relatório</h1><p class="mute small">Câmbio de cada moeda pelo Wise (com tarifas e impostos), o que cada pessoa tem a receber e a pagar, e uma proposta de quem paga quem.</p>'+
     '<div class="card" id="relForm"><div class="l2"><div><label for="rEsc">Grupo</label><select id="rEsc"><option value="todos">Todos os grupos</option>'+D.grupos.map(g=>'<option value="'+g.id+'"'+(g.id===REL.escopo?' selected':'')+'>'+esc(g.nome)+'</option>').join('')+'</select></div>'+
     '<div><label for="rPes">Pessoa</label><select id="rPes"></select></div></div>'+
-    '<label for="rMoe">Consolidar em</label><select id="rMoe">'+opcoesMoeda(REL.moeda,moedasUsadas())+'</select>'+
+    '<label for="rMoe">Moeda do relatório</label><select id="rMoe">'+opcoesMoeda(REL.moeda,moedasUsadas())+'</select>'+
     '<label>Acertar na própria moeda</label><div class="chips" id="rProp"></div><p class="small mute" style="margin:4px 0 0">As moedas marcadas são acertadas entre quem deve e quem recebe nelas, sem conversão. As demais são convertidas e acertadas em uma moeda só, por Pix.</p>'+
     '<details id="rTarBox"><summary>Tarifas e impostos do Wise usados (dos seus prints)</summary><div id="rTar"></div></details>'+
     '<div class="acoes"><button class="btn" id="rGerar">Gerar relatório</button></div></div><div id="relRes" class="rel"></div>';
@@ -896,7 +899,9 @@ function vRelatorio(gIni){
     $('#rTar').querySelectorAll('[data-tm]').forEach(i=>i.onchange=()=>{const v=lerNumero(i.value,true);D.cfg.tarifas=D.cfg.tarifas||{};
       if(isFinite(v)&&v>=0&&v<50)D.cfg.tarifas[i.dataset.tm]=+v.toFixed(3);else delete D.cfg.tarifas[i.dataset.tm];salvar();tars();$('#rTarBox').open=true});
     $('#rTarPad').onclick=()=>{delete D.cfg.tarifas;salvar();tars();$('#rTarBox').open=true}};
-  pes();props();tars();$('#rEsc').onchange=()=>{REL.escopo=$('#rEsc').value;pes();props()};
+  // grupo consolidado: o relatório sai na moeda da consolidação (assim usa o câmbio congelado)
+  const moedaDoGrupo=()=>{const g=grupo($('#rEsc').value);if(g&&g.consolidacao&&consolidacaoValida(g)){REL.moeda=g.consolidacao.moeda;$('#rMoe').value=REL.moeda}};
+  moedaDoGrupo();pes();props();tars();$('#rEsc').onchange=()=>{REL.escopo=$('#rEsc').value;moedaDoGrupo();pes();props()};
   $('#rPes').onchange=()=>REL.pessoa=$('#rPes').value;$('#rMoe').onchange=()=>{REL.moeda=$('#rMoe').value;props()};
   $('#rGerar').onclick=gerarRelatorio;
   main.querySelectorAll('[data-rel]').forEach(b=>b.onclick=()=>{const x=(D.relatorios||[])[+b.dataset.rel];if(x){$('#relRes').innerHTML=htmlRelatorio(x,true);ligarRelatorio(x,+b.dataset.rel);$('#relRes').scrollIntoView()}})}
@@ -908,6 +913,22 @@ function planoPagamentos(liq){const dev=[],cre=[];for(const[p,v]of Object.entrie
   const out=[];while(dev.length&&cre.length){dev.sort((a,b)=>b[1]-a[1]);cre.sort((a,b)=>b[1]-a[1]);const d=dev[0],c=cre[0],v=Math.min(d[1],c[1]);
     if(v>0)out.push({de:d[0],para:c[0],valor:v});d[1]-=v;c[1]-=v;if(d[1]<=0)dev.shift();if(c[1]<=0)cre.shift()}
   return out}
+// câmbio de cada moeda em T: comercial do Wise em tempo real (ou ExchangeRate-API) + tarifas e impostos dos prints do Wise
+async function cotarCambio(moedas,T,volume){
+  const cambio={},est=moedas.filter(m=>m!==T);if(moedas.includes(T))cambio[T]={vet:1,fonte:'mesma moeda'};
+  let qs=[];if(est.length){try{qs=await wiseCotar(est.map(m=>({de:T,para:m,valor:Math.max(1,(volume[m]||100000)/100),lado:'destino'})))}catch(e){qs=[]}}
+  for(const[k,m]of est.entries()){const q=qs[k],pc=tarifaPct(m);let com=null,fonte,hora;
+    if(q&&q.ok&&q.taxa){com=1/q.taxa;fonte='Wise';hora=q.criado}
+    else{try{const r=await cotacaoER(m,T);com=r.taxa;fonte='ExchangeRate-API';hora=r.hora}catch(e){}}
+    if(com==null){cambio[m]={fonte:'sem cotação',vet:null,erroWise:q&&q.erro};continue}
+    const vet=com/(1-pc),custo=Math.round((volume[m]||0)*vet);
+    cambio[m]={fonte,comercial:com,tarifaPct:pc,vet,hora,base:volume[m]||0,custo,tarifa:Math.round(custo*pc),erroWise:fonte==='Wise'?null:(q&&q.erro)||'sem taxa no Wise'}}
+  return cambio}
+// assinatura dos lançamentos do grupo: se algo for lançado, alterado ou excluído depois da consolidação, ela muda
+const canon=v=>Array.isArray(v)?'['+v.map(canon).join(',')+']':v&&typeof v==='object'?'{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+canon(v[k])).join(',')+'}':JSON.stringify(v);
+function assinaturaGrupo(gid){const txt=D.regs.filter(r=>r.grupo===gid&&!r.excluido).sort((a,b)=>a.id<b.id?-1:1).map(r=>{const{coments,...x}=r;return canon(x)}).join('|');
+  let h=5381;for(let i=0;i<txt.length;i++)h=((h<<5)+h+txt.charCodeAt(i))>>>0;return txt.length+'-'+h.toString(36)}
+const consolidacaoValida=g=>!!(g&&g.consolidacao&&g.consolidacao.assinatura===assinaturaGrupo(g.id));
 async function gerarRelatorio(){
   const b=$('#rGerar'),out=$('#relRes'),T=REL.moeda,esc0=REL.escopo,C=calc();
   b.disabled=true;b.textContent='Consultando o Wise…';out.innerHTML='';
@@ -915,29 +936,32 @@ async function gerarRelatorio(){
   const emissor=(D.meuPerfil&&D.meuPerfil.nome&&D.meuPerfil.nome!=='Você')?D.meuPerfil.nome:(REM.email||'Você');
   const nm=id=>id===EU?emissor:nome(id);
   try{
-    const ctxs=esc0==='todos'?Object.entries(C.ctx):[[esc0,C.ctx[esc0]]];
+    const ctxs=(esc0==='todos'?Object.entries(C.ctx):[[esc0,C.ctx[esc0]]]).filter(([,st])=>Object.values(st.liq).some(o=>moedasDe(o).length));
+    const nomeCtx=cid=>cid==='_'?'Sem grupo':(grupo(cid)?grupo(cid).nome:'?');
+    // grupos consolidados (na mesma moeda do relatório e sem lançamentos posteriores) usam o câmbio congelado
+    const fixo={},desatual=[];
+    for(const[cid]of ctxs){const g=grupo(cid);if(!g||!g.consolidacao)continue;
+      if(!consolidacaoValida(g))desatual.push(g.nome);else if(g.consolidacao.moeda===T)fixo[cid]=g.consolidacao}
     const liq={};
     for(const[,st]of ctxs)for(const p in st.liq)for(const m in st.liq[p]){if(!st.liq[p][m])continue;liq[p]=liq[p]||{};liq[p][m]=(liq[p][m]||0)+st.liq[p][m]}
     const todos=Object.keys(liq).filter(p=>moedasDe(liq[p]).length);
     const moedas=[...new Set(todos.flatMap(p=>moedasDe(liq[p])))];
-    // 1) câmbio de cada moeda: compra no Wise (Pix) do volume que troca de mãos, com tarifas e impostos
-    const volume={};for(const m of moedas)volume[m]=todos.reduce((a,p)=>a+Math.max(0,liq[p][m]||0),0);
-    const est=moedas.filter(m=>m!==T&&volume[m]>0);
-    let qs=[];if(est.length){try{qs=await wiseCotar(est.map(m=>({de:T,para:m,valor:volume[m]/100,lado:'destino'})))}catch(e){qs=[]}}
-    const cambio={};if(moedas.includes(T))cambio[T]={vet:1,fonte:'mesma moeda'};
-    // câmbio comercial do Wise em tempo real; sem taxa do Wise, ExchangeRate-API. Nos dois casos, + tarifas e impostos dos prints do Wise
-    for(const[k,m]of est.entries()){const q=qs[k],pc=tarifaPct(m);let com=null,fonte,hora;
-      if(q&&q.ok&&q.taxa){com=1/q.taxa;fonte='Wise';hora=q.criado}
-      else{try{const r=await cotacaoER(m,T);com=r.taxa;fonte='ExchangeRate-API';hora=r.hora}catch(e){}}
-      if(com==null){cambio[m]={fonte:'sem cotação',vet:null,erroWise:q&&q.erro};continue}
-      const vet=com/(1-pc),custo=Math.round(volume[m]*vet);
-      cambio[m]={fonte,comercial:com,tarifaPct:pc,vet,hora,base:volume[m],custo,tarifa:Math.round(custo*pc),erroWise:fonte==='Wise'?null:(q&&q.erro)||'sem taxa no Wise'}}
+    // 1) câmbio do momento só para o que não está consolidado
+    const volume={};for(const[cid,st]of ctxs){if(fixo[cid])continue;for(const p in st.liq)for(const m in st.liq[p]){const v=st.liq[p][m];if(m!==T&&v>0)volume[m]=(volume[m]||0)+v}}
+    const momento=await cotarCambio(Object.keys(volume),T,volume);
     const pctMedia=tarifasAtuais()['*']/100;
-    // 2) saldos de cada pessoa na moeda e convertidos pelo câmbio da moeda
+    const bases=[];
+    for(const[cid,st]of ctxs)if(fixo[cid]){const ms=new Set();for(const p in st.liq)for(const m in st.liq[p])if(st.liq[p][m]&&m!==T)ms.add(m);
+      bases.push({tipo:'consolidado',titulo:'Câmbio consolidado: '+nomeCtx(cid),em:fixo[cid].em,por:fixo[cid].por,cambio:fixo[cid].cambio,moedas:[...ms].sort()})}
+    if(Object.keys(volume).length)bases.push({tipo:'momento',titulo:'Câmbio do momento (provisório)'+(bases.length?': '+ctxs.filter(([cid])=>!fixo[cid]).map(([cid])=>nomeCtx(cid)).join(', '):''),em:Date.now(),cambio:momento,moedas:Object.keys(volume).sort()});
+    // 2) saldos convertidos grupo a grupo, cada um pelo seu câmbio
     let pessoas=REL.pessoa==='todos'?todos:[REL.pessoa];
     const ordem=a=>a===EU?'':nm(a);pessoas.sort((a,b)=>ordem(a).localeCompare(ordem(b),'pt-BR'));
-    const conv=(p,m)=>{const c=cambio[m];return c&&c.vet?Math.round((liq[p][m]||0)*c.vet):null};
-    const linhas=[];for(const p of todos)for(const m of moedasDe(liq[p]))linhas.push({p,nome:nm(p),moeda:m,saldo:liq[p][m],conv:conv(p,m)});
+    const linhas=[];
+    for(const p of todos)for(const m of moedasDe(liq[p])){let conv=0;
+      for(const[cid,st]of ctxs){const v=(st.liq[p]||{})[m];if(!v)continue;const c=m===T?{vet:1}:(fixo[cid]?fixo[cid].cambio[m]:momento[m]);
+        if(!c||!c.vet){conv=null;break}conv+=Math.round(v*c.vet)}
+      linhas.push({p,nome:nm(p),moeda:m,saldo:liq[p][m],conv})}
     // 3) plano: as moedas marcadas se acertam nelas mesmas; as demais (e a moeda do relatório) são convertidas e acertadas juntas
     const proprias=REL.proprias.filter(m=>m!==T&&moedas.includes(m));
     const infoP=id=>pessoa(id)||{};
@@ -947,29 +971,38 @@ async function gerarRelatorio(){
     const liqT={};for(const l of linhas)if(l.conv!=null&&!proprias.includes(l.moeda))liqT[l.p]=(liqT[l.p]||0)+l.conv;
     let plano=[...planoMoeda,...planoPagamentos(liqT).map(x=>({...x,moeda:T,deNome:nm(x.de),paraNome:nm(x.para),pix:infoP(x.para).pix||'',email:infoP(x.para).email||''}))];
     if(REL.pessoa!=='todos')plano=plano.filter(x=>x.de===REL.pessoa||x.para===REL.pessoa);
-    const R={v:3,titulo:(REL.pessoa==='todos'?'Todos':nm(REL.pessoa))+' · '+(esc0==='todos'?'todos os grupos':grupo(esc0).nome)+' · em '+T,em:Date.now(),
-      escopo:esc0==='todos'?'Todos os grupos':grupo(esc0).nome,moeda:T,cambio,pctMedia,moedas,proprias,
+    const provis=ctxs.filter(([cid])=>!fixo[cid]).map(([cid])=>nomeCtx(cid));
+    const R={v:4,titulo:(REL.pessoa==='todos'?'Todos':nm(REL.pessoa))+' · '+(esc0==='todos'?'todos os grupos':grupo(esc0).nome)+' · em '+T,em:Date.now(),
+      escopo:esc0==='todos'?'Todos os grupos':grupo(esc0).nome,moeda:T,bases,pctMedia,moedas,proprias,
+      status:{definitivo:ctxs.length>0&&!provis.length,provisorios:provis,desatualizados:desatual,consolidados:ctxs.filter(([cid])=>fixo[cid]).map(([cid])=>nomeCtx(cid))},
       emissor:{nome:emissor,email:REM.email||''},
       pessoas:pessoas.map(p=>({id:p,nome:nm(p)})),linhas:linhas.filter(l=>pessoas.includes(l.p)),plano,
-      foraDoPlano:moedas.filter(m=>cambio[m]&&!cambio[m].vet)};
+      foraDoPlano:[...new Set(linhas.filter(l=>l.conv==null).map(l=>l.moeda))]};
     out.innerHTML=htmlRelatorio(R,false);ligarRelatorio(R,null);
   }catch(e){out.innerHTML='<p class="aviso">Não consegui gerar o relatório: '+esc(e.message||'erro')+'</p>'}
   b.disabled=false;b.textContent='Gerar relatório'}
 function htmlRelatorio(R,guardado){
-  if(R.v!==3)return'<p class="aviso">Relatório guardado num formato antigo. Gere de novo.</p>';
+  if(R.v!==4)return'<p class="aviso">Relatório guardado num formato antigo. Gere de novo.</p>';
   const T=R.moeda,hora=t=>t?new Date(t).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}):'';
   const cls=v=>v>0?'pos':v<0?'neg':'';
   const sinal=(v,m)=>v==null?'–':'<span class="'+cls(v)+'">'+(v<0?'−':'')+fmt(Math.abs(v),m)+'</span>';
   const tx=v=>v==null?'–':fmtTaxa(+v.toFixed(v<0.1?6:4));
   const pct=v=>v==null?'':(v*100).toLocaleString('pt-BR',{maximumFractionDigits:2})+'%';
   const met={PIX:'Pix',BALANCE:'saldo Wise',BANK_TRANSFER:'transferência',PISP:'Open Finance',DEBIT:'débito',CARD:'cartão'};
-  let h='<div class="card"><b style="font-size:18px">'+esc(R.titulo)+'</b><br><span class="small">Emitido por <b>'+esc(R.emissor?R.emissor.nome:'')+'</b>'+(R.emissor&&R.emissor.email&&R.emissor.email!==R.emissor.nome?' ('+esc(R.emissor.email)+')':'')+'</span><br><span class="small mute">Gerado em '+hora(R.em)+(guardado?' (guardado)':'')+' · '+esc(R.escopo)+(R.proprias&&R.proprias.length?' · acertadas na própria moeda: '+R.proprias.join(', '):'')+'</span></div>';
+  let h='<div class="card"><b style="font-size:18px">'+(R.status&&R.status.definitivo?'':'<span class="neg">[PROVISÓRIO]</span> ')+esc(R.titulo)+'</b><br><span class="small">Emitido por <b>'+esc(R.emissor?R.emissor.nome:'')+'</b>'+(R.emissor&&R.emissor.email&&R.emissor.email!==R.emissor.nome?' ('+esc(R.emissor.email)+')':'')+'</span><br><span class="small mute">Gerado em '+hora(R.em)+(guardado?' (guardado)':'')+' · '+esc(R.escopo)+(R.proprias&&R.proprias.length?' · acertadas na própria moeda: '+R.proprias.join(', '):'')+'</span></div>';
+  // situação do cálculo: definitivo só quando todos os grupos do recorte estão consolidados
+  const S=R.status||{};
+  h+=S.definitivo?'<div class="card" style="border:2px solid var(--pos);background:color-mix(in srgb,var(--pos) 10%,var(--card))"><b class="pos" style="font-size:17px">CÁLCULO DEFINITIVO</b><br><span class="small">Lançamentos consolidados: câmbio congelado na consolidação ('+esc(S.consolidados.join(', '))+').</span></div>'
+    :'<div class="card" style="border:2px solid var(--neg);background:color-mix(in srgb,var(--neg) 10%,var(--card))"><b class="neg" style="font-size:17px">CÁLCULO PROVISÓRIO</b><br><span class="small">Os lançamentos'+(S.provisorios&&S.provisorios.length?' de '+esc(S.provisorios.join(', ')):'')+' ainda não foram consolidados: os valores usam o câmbio do momento e vão mudar até a consolidação.'+
+      (S.desatualizados&&S.desatualizados.length?' A consolidação de '+esc(S.desatualizados.join(', '))+' ficou desatualizada porque houve lançamentos ou alterações depois dela.':'')+(S.consolidados&&S.consolidados.length?' Já consolidados: '+esc(S.consolidados.join(', '))+'.':'')+'</span></div>';
   // 1. câmbio
-  h+='<h2>1. Câmbio de conversão</h2><p class="small">Quanto custa, em '+T+', cada unidade da moeda comprada no Wise, já com as tarifas e os impostos (câmbio efetivo, como o VET do app do Wise). Câmbio efetivo = câmbio comercial do Wise em tempo real (ou do ExchangeRate-API, se o Wise não tiver a moeda) acrescido das tarifas e impostos do Wise na compra com Pix, conforme os prints do app do Wise; moedas sem print usam a média ('+pct(R.pctMedia)+'). Os percentuais podem ser ajustados no formulário do relatório.</p>';
-  const ms=R.moedas.filter(m=>m!==T);
-  h+=ms.length?'<div class="rolar"><table class="tab"><thead><tr><th>Moeda</th><th>Comercial</th><th>Tarifas e impostos</th><th>Câmbio efetivo</th></tr></thead><tbody>'+
-    ms.map(m=>{const c=R.cambio[m]||{};return'<tr><td><b>'+m+'</b><br><span class="small mute">'+esc(nomeMoeda(m))+'</span></td><td>'+tx(c.comercial)+'<br><span class="small mute">'+esc(c.fonte||'')+(c.hora?' · '+hora(c.hora):'')+'</span></td><td>'+
-      (c.tarifaPct!=null?pct(c.tarifaPct)+'<br><span class="small mute">'+(c.tarifa!=null?fmt(c.tarifa,T)+' sobre '+fmt(c.custo,T):'')+'</span>':'–')+'</td><td><b>'+(c.vet?'1 '+m+' = '+tx(c.vet)+' '+T:'–')+'</b>'+(c.erroWise&&c.fonte!=='Wise'?'<br><span class="small neg">Wise: '+esc(c.erroWise)+'</span>':'')+'</td></tr>'}).join('')+'</tbody></table></div>':'<p class="small mute">Todos os saldos já estão em '+T+'.</p>';
+  h+='<h2>1. Câmbio de conversão</h2><p class="small">Quanto custa, em '+T+', cada unidade da moeda comprada no Wise, já com as tarifas e os impostos (câmbio efetivo, como o VET do app do Wise). Câmbio efetivo = câmbio comercial do Wise (ou do ExchangeRate-API, se o Wise não tiver a moeda) acrescido das tarifas e impostos do Wise na compra com Pix, conforme os prints do app do Wise; moedas sem print usam a média ('+pct(R.pctMedia)+').</p>';
+  const tabela=(cb,ms)=>'<div class="rolar"><table class="tab"><thead><tr><th>Moeda</th><th>Comercial</th><th>Tarifas e impostos</th><th>Câmbio efetivo</th></tr></thead><tbody>'+
+    ms.map(m=>{const c=cb[m]||{};return'<tr><td><b>'+m+'</b><br><span class="small mute">'+esc(nomeMoeda(m))+'</span></td><td>'+tx(c.comercial)+'<br><span class="small mute">'+esc(c.fonte||'')+(c.hora?' · '+hora(c.hora):'')+'</span></td><td>'+
+      (c.tarifaPct!=null?pct(c.tarifaPct)+(c.tarifa!=null&&c.custo?'<br><span class="small mute">'+fmt(c.tarifa,T)+' sobre '+fmt(c.custo,T)+'</span>':''):'–')+'</td><td><b>'+(c.vet?'1 '+m+' = '+tx(c.vet)+' '+T:'–')+'</b>'+(c.erroWise&&c.fonte!=='Wise'?'<br><span class="small neg">Wise: '+esc(c.erroWise)+'</span>':'')+'</td></tr>'}).join('')+'</tbody></table></div>';
+  if(!R.bases.length)h+='<p class="small mute">Todos os saldos já estão em '+T+'.</p>';
+  for(const bs of R.bases){if(!bs.moedas.length)continue;
+    h+='<h3 style="font-size:16px;margin-top:14px">'+esc(bs.titulo)+'</h3><p class="small mute" style="margin:0 0 6px">'+(bs.tipo==='consolidado'?'Congelado em '+hora(bs.em)+(bs.por?' por '+esc(bs.por.nome||bs.por.email||''):'')+'.':'Cotado em '+hora(bs.em)+'; muda até a consolidação.')+'</p>'+tabela(bs.cambio,bs.moedas)}
   if(R.foraDoPlano.length)h+='<p class="aviso">Sem cotação para '+R.foraDoPlano.join(', ')+': esses saldos ficam fora dos totais e do plano de pagamento.</p>';
   if(!R.linhas.length)return h+'<div class="card mute">Ninguém tem saldo em aberto neste recorte.</div>'+botoesRel(guardado);
   // 2. a receber e a pagar
@@ -1006,8 +1039,8 @@ function ligarRelatorio(R,i){
   $('#relRes').querySelectorAll('[data-ra]').forEach(b=>b.onclick=()=>{const a=b.dataset.ra;
     if(a==='imprimir')window.print();
     else if(a==='csv'){const q=x=>'"'+String(x==null?'':x).replace(/"/g,'""')+'"',n=c=>c==null?'':(c/100).toFixed(2).replace('.',','),t=v=>v==null?'':String(+v.toFixed(8)).replace('.',',');
-      const ls=['Câmbio de conversão;;;;'].concat([['Moeda','Comercial ('+R.moeda+')','Tarifas e impostos ('+R.moeda+')','Câmbio efetivo ('+R.moeda+')','Fonte'].map(q).join(';')]);
-      for(const m of R.moedas.filter(x=>x!==R.moeda)){const c=R.cambio[m]||{};ls.push([m,t(c.comercial),c.tarifa!=null?n(c.tarifa):(c.tarifaPct!=null?(c.tarifaPct*100).toFixed(2).replace('.',',')+'%':''),t(c.vet),c.fonte].map(q).join(';'))}
+      const ls=[q(R.status&&R.status.definitivo?'CÁLCULO DEFINITIVO':'CÁLCULO PROVISÓRIO')+';'+q('Emitido por '+(R.emissor?R.emissor.nome:'')+' em '+new Date(R.em).toLocaleString('pt-BR')),'',['Base','Moeda','Comercial ('+R.moeda+')','Tarifas e impostos (%)','Câmbio efetivo ('+R.moeda+')','Fonte','Data e hora'].map(q).join(';')];
+      for(const bs of R.bases)for(const m of bs.moedas){const c=bs.cambio[m]||{};ls.push([bs.titulo,m,t(c.comercial),c.tarifaPct!=null?(c.tarifaPct*100).toFixed(3).replace('.',','):'',t(c.vet),c.fonte,new Date(bs.tipo==='consolidado'?bs.em:(c.hora||bs.em)).toLocaleString('pt-BR')].map(q).join(';'))}
       ls.push('');ls.push(['Pessoa','Moeda','Saldo na moeda','Em '+R.moeda].map(q).join(';'));
       for(const l of R.linhas)ls.push([l.nome,l.moeda,n(l.saldo),n(l.conv)].map(q).join(';'));
       ls.push('');ls.push(['Paga','Recebe','Moeda','Valor','Pix de quem recebe'].map(q).join(';'));
@@ -1015,6 +1048,32 @@ function ligarRelatorio(R,i){
       const bl=new Blob(['﻿'+ls.join('\r\n')],{type:'text/csv;charset=utf-8'});const a2=document.createElement('a');a2.href=URL.createObjectURL(bl);a2.download='splitapp-relatorio.csv';document.body.append(a2);a2.click();a2.remove()}
     else if(a==='guardar'){D.relatorios=D.relatorios||[];D.relatorios.unshift(R);if(D.relatorios.length>30)D.relatorios.length=30;log('Relatório guardado: '+R.titulo);salvar();b.disabled=true;b.textContent='Guardado'}
     else if(a==='apagar'&&i!=null){if(!confirm('Apagar este relatório guardado?'))return;D.relatorios.splice(i,1);salvar();render()}})}
+
+/* ------------------------------ consolidar lançamentos ------------------------------ */
+// Só quem criou o grupo ou o dono: obtém o câmbio de cada moeda e o congela (com data e hora) para o cálculo definitivo
+function formConsolidar(gid){
+  const g=grupo(gid);if(!g||!pode.configGrupo(g))return;
+  const c=g.consolidacao,ok=consolidacaoValida(g),hora=t=>new Date(t).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'});
+  const tab=(cb,T)=>{const ms=Object.keys(cb).filter(m=>m!==T).sort();return ms.length?'<div class="rolar"><table class="tab"><thead><tr><th>Moeda</th><th>Comercial</th><th>Tarifas</th><th>Câmbio efetivo</th></tr></thead><tbody>'+
+    ms.map(m=>{const x=cb[m];return'<tr><td>'+m+'</td><td>'+(x.comercial?fmtTaxa(+x.comercial.toFixed(6)):'–')+'<br><span class="small mute">'+esc(x.fonte||'')+'</span></td><td>'+(x.tarifaPct!=null?fmtPct(x.tarifaPct):'–')+'</td><td><b>'+(x.vet?fmtTaxa(+x.vet.toFixed(6))+' '+T:'–')+'</b></td></tr>'}).join('')+'</tbody></table></div>':'<p class="small mute">Todos os saldos estão na moeda de consolidação.</p>'};
+  abrir('Consolidar lançamentos',
+    '<p>A consolidação obtém agora o câmbio de cada moeda do grupo (Wise em tempo real mais as tarifas e impostos dos prints) e o <b>congela</b>, com data e hora. A partir daí, os relatórios deste grupo usam esse câmbio e saem como <b>definitivos</b>.</p>'+
+    '<p class="small mute">Se depois alguém lançar, alterar ou excluir algo no grupo, a consolidação fica desatualizada e os relatórios voltam a ser provisórios até consolidar de novo.</p>'+
+    (c?'<div class="card"><b class="'+(ok?'pos':'neg')+'">'+(ok?'Consolidado':'Consolidação desatualizada')+'</b> em '+hora(c.em)+(c.por?' por '+esc(c.por.nome||c.por.email||''):'')+' · em '+c.moeda+tab(c.cambio||{},c.moeda)+'</div>':'')+
+    '<label for="kMoeda">Consolidar em</label><select id="kMoeda">'+opcoesMoeda((c&&c.moeda)||D.cfg.moeda||'BRL',moedasUsadas())+'</select><div id="kRes"></div><p class="erro" id="kErro" role="alert"></p>',
+    (c?'<button class="btn del" id="kDesf">Desfazer</button><span class="sp"></span>':'')+'<button class="btn alt" data-a="fechar">Cancelar</button><button class="btn" id="kOk">'+(c?'Consolidar de novo':'Obter câmbio e consolidar')+'</button>');
+  $('#kOk').onclick=async()=>{const b=$('#kOk'),T=$('#kMoeda').value;b.disabled=true;b.textContent='Consultando o Wise…';$('#kErro').textContent='';
+    try{const st=calc().ctx[gid],volume={},ms=new Set();
+      for(const p in st.liq)for(const m in st.liq[p]){const v=st.liq[p][m];if(!v)continue;ms.add(m);if(m!==T&&v>0)volume[m]=(volume[m]||0)+v}
+      const cambio=await cotarCambio([...ms],T,volume);
+      const falta=Object.keys(cambio).filter(m=>!cambio[m].vet);
+      if(falta.length)throw new Error('sem cotação para '+falta.join(', ')+'. Tente de novo em instantes');
+      const quem=(D.meuPerfil&&D.meuPerfil.nome&&D.meuPerfil.nome!=='Você')?D.meuPerfil.nome:(REM.email||'');
+      g.consolidacao={em:Date.now(),por:{nome:quem,email:REM.email||''},moeda:T,cambio,assinatura:assinaturaGrupo(gid),lancamentos:D.regs.filter(r=>r.grupo===gid&&!r.excluido).length};
+      log('Lançamentos de '+g.nome+' consolidados em '+T+' (câmbio congelado: '+Object.keys(cambio).filter(m=>m!==T).map(m=>m+' '+fmtTaxa(+cambio[m].vet.toFixed(6))).join(', ')+')');
+      salvar();fechar();render()}
+    catch(e){$('#kErro').textContent='Não consegui consolidar: '+(e.message||'erro')+'.';b.disabled=false;b.textContent=c?'Consolidar de novo':'Obter câmbio e consolidar'}};
+  if($('#kDesf'))$('#kDesf').onclick=()=>{if(!confirm('Desfazer a consolidação? Os relatórios voltam a ser provisórios.'))return;delete g.consolidacao;log('Consolidação desfeita: '+g.nome);salvar();fechar();render()}}
 
 /* ------------------------------ detalhe do lançamento ------------------------------ */
 function verReg(id){
@@ -1067,6 +1126,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
   else if(a==='converterGrupo')formConverterGrupo(ds.g);
   else if(a==='importarSw')formImportarSw(ds.g||null);
   else if(a==='verLote')verLote(ds.lote);
+  else if(a==='consolidar')formConsolidar(ds.g);
   else if(a==='copiarPix'){const t=ds.pix;(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>{b.textContent='Copiado'},()=>{prompt('Copie a chave Pix:',t)})}
   else if(a==='verImg')verImagem(ds.id,ds.volta?()=>verReg(ds.volta):null);
   else if(a==='verReg')verReg(ds.id);

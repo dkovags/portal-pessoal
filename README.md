@@ -45,6 +45,10 @@ Divisão de despesas no estilo do Splitwise, publicada em `pessoal.kovags.com/sp
   de pagamento com o menor número de transferências, agrupada por devedor, com o Pix de quem recebe. Moedas marcadas
   como "acertar na própria moeda" são liquidadas nelas mesmas; só as demais são convertidas e acertadas por Pix.
   Imprimir/PDF, CSV e relatórios guardados. O botão "Cotação Wise agora" da conversão usa a mesma regra.
+- **Consolidar lançamentos:** botão no grupo, só para quem o criou e para o dono. Obtém o câmbio de cada moeda (mesma
+  regra do relatório) e o congela no grupo (`consolidacao`: data e hora, quem, moeda, câmbio e uma assinatura dos
+  lançamentos). Relatórios de grupos consolidados usam esse câmbio e saem como CÁLCULO DEFINITIVO; sem consolidação, ou
+  se houver lançamento, alteração ou exclusão depois dela (a assinatura muda), saem como CÁLCULO PROVISÓRIO, com aviso.
 - **Prints guardados:** prints da importação do Splitwise e da conversão ficam em `public.splitapp_imagens` (JPEG de até
   1080 px) e abrem na importação ou na despesa; dá para anexar prints a uma importação já feita.
 - **Vários usuários:** pessoas cadastradas com e-mail Google entram pelo Google e veem só os grupos de que participam
