@@ -364,7 +364,55 @@ function juntarSplitwise(listas){
     if(!v)mapa.set(k,{...l,vezes:1});else if(v.valor===l.valor)v.vezes++;else{v.alt=v.alt||[];if(!v.alt.includes(l.valor))v.alt.push(l.valor);conflitos.push(k);v.vezes++}}
   return{itens:[...mapa.values()],conflitos}}
 
-if(typeof module!=='undefined')module.exports={lerNumero,proporcional,calcularPartes,estadoContexto,analisarPrint,efetivo,lerSplitwise,juntarSplitwise,normNome};
+/* ============================== comprovantes (foto ou PDF) ============================== */
+// Do texto de um recibo (OCR ou PDF): total, moeda, data, estabelecimento e categoria. Vários idiomas.
+const COMP_MOEDA=[[/R\$/g,'BRL'],[/US\$|USD/g,'USD'],[/€|\bEUR\b|\beuros?\b/gi,'EUR'],[/£|\bGBP\b/g,'GBP'],[/\bHUF\b|\bFt\b|\bforint/gi,'HUF'],
+  [/₾|\bGEL\b|\blari\b/gi,'GEL'],[/₼|\bAZN\b|\bmanat\b/gi,'AZN'],[/\bMAD\b|\bDHS?\b|\bdirhams?\b/gi,'MAD'],[/₺|\bTRY\b|\bTL\b/g,'TRY'],[/\bCHF\b/g,'CHF'],[/¥|\bJPY\b/g,'JPY'],
+  [/\bCZK\b|\bKč\b/g,'CZK'],[/\bPLN\b|\bzł\b/gi,'PLN'],[/\bARS\b/g,'ARS'],[/\bCLP\b/g,'CLP'],[/\bUYU\b/g,'UYU'],[/(?<![A-Z$])\$(?![A-Z])/g,'USD']];
+const COMP_TOTAL=/(valor\s+total|total\s+a\s+pagar|total\s+geral|valor\s+a\s+pagar|grand\s+total|amount\s+due|total\s+due|total\s+amount|to\s+pay|net\s+[àa]\s+payer|montant\s+(?:total|ttc)|total\s+ttc|importe\s+total|zu\s+zahlen|gesamtbetrag|summe|összesen|fizetendő|végösszeg|cəmi|yekun|ödəniləcək|სულ|итого|toplam|totale|\btotal\b)/i;
+const COMP_NAO_TOTAL=/(sub\s*-?\s*total|subtotal|troco|change|cambio|desconto|discount|tax(?!i)|iva|vat|áfa|ədv|tva|tip\b|gorjeta|service\s+charge|qtd|quantidade|itens?\b|items?\b)/i;
+const COMP_CAT=[['alimentacao',/restaurant|restaurante|vendéglő|vendeglo|csárda|büfé|étkezde|restoran|ресторан|ristorante|bistro|brasserie|caf[eé]|coffee|bar\b|pub\b|pizz|burger|lanchonete|padaria|bakery|étterem|kávé|kafe|resto|food|mcdonald|kfc|starbucks|wolt|ifood/i],
+  ['mercado',/supermerc|supermarket|market|mercado|spar\b|tesco|lidl|aldi|carrefour|auchan|penny|bravo|nikora|bazar|grocery|minimarket|pão de açúcar|marjane/i],
+  ['transporte',/taxi|táxi|uber|bolt|yandex|metro|subway|train|trem|bus\b|ônibus|airline|airways|aeroporto|airport|flight|voo|ryanair|wizz|turkish|azal|gasolina|fuel|posto|parking|estacionamento|careem/i],
+  ['hospedagem',/hotel|hostel|booking\.com|airbnb|pousada|inn\b|guest\s*house|apartment|riad|szálloda/i],
+  ['passeios',/museu|museum|múzeum|ticket|ingresso|tour\b|excurs|park\b|parque|theatre|teatro|cinema|entrada|admission/i],
+  ['saude',/farm[aá]cia|pharma|drogaria|apteka|gyógyszer|hospital|clinic/i],
+  ['compras',/shop|store|loja|boutique|mall|shopping|souvenir|zara|h&m|decathlon/i]];
+function analisarComprovante(texto){
+  const t=String(texto||'').replace(/\r/g,'');const linhas=t.split('\n').map(x=>x.trim()).filter(Boolean);
+  const NUM=/(\d{1,3}(?:[.,\s]\d{3})+(?:[.,]\d{1,2})?(?!\d)|\d+[.,]\d{1,2}(?!\d)|\d+(?![\d.,]))/g;
+  const nums=l=>[...l.replace(/\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4}|\d{4}[\/.-]\d{1,2}[\/.-]\d{1,2}|\d{1,2}:\d{2}(?::\d{2})?/g,' ').matchAll(NUM)].map(m=>lerNumero(m[1].replace(/\s/g,'')))
+    .filter(v=>isFinite(v)&&v>0&&v<1e8);
+  // total: última linha com palavra de total (que não seja subtotal, troco, imposto…); valor na mesma linha ou na seguinte
+  let valor=null,linhaTotal=-1;
+  for(let i=0;i<linhas.length;i++){const l=linhas[i];if(!COMP_TOTAL.test(l)||COMP_NAO_TOTAL.test(l))continue;
+    let ns=nums(l);if(!ns.length&&linhas[i+1])ns=nums(linhas[i+1]);if(ns.length){valor=ns[ns.length-1];linhaTotal=i}}
+  if(valor==null){const todos=linhas.flatMap(nums).filter(v=>v%1!==0||v>=1);if(todos.length)valor=Math.max(...todos)}
+  // símbolo de moeda lido como algarismo ("₼10.00" vira "0110.00"): se o total termina com a soma dos itens, vale a soma
+  if(valor!=null&&linhaTotal>0){const itens=linhas.slice(0,linhaTotal).filter(l=>!COMP_TOTAL.test(l)).map(l=>{const ns=nums(l);return ns.length?ns[ns.length-1]:0});
+    const soma=Math.round(itens.reduce((a,b)=>a+b,0)*100)/100,cents=x=>String(Math.round(x*100));
+    if(soma>0&&Math.abs(soma-valor)>0.005&&cents(valor).length>cents(soma).length&&cents(valor).endsWith(cents(soma)))valor=soma}
+  // moeda: a mais citada, com peso para a linha do total
+  const cont={};const conta=(txt,peso)=>{for(const[re,m]of COMP_MOEDA){const n=(txt.match(re)||[]).length;if(n)cont[m]=(cont[m]||0)+n*peso}};
+  conta(t,1);if(linhaTotal>=0)conta(linhas[linhaTotal]+' '+(linhas[linhaTotal+1]||''),5);
+  let moeda=Object.keys(cont).sort((a,b)=>cont[b]-cont[a])[0]||null;
+  // sem moeda legível: pela cidade ou país impressos no recibo
+  if(!moeda){const LUGAR=[[/baku|bak[ıi]|azerbai|azərbaycan/i,'AZN'],[/tbilisi|tiflis|batumi|kutaisi|georgia|sakartvelo|საქართველო/i,'GEL'],[/budapest|hungary|magyarorsz/i,'HUF'],
+      [/marrakech|marrakesh|casablanca|fes|fès|rabat|tanger|morocco|maroc/i,'MAD'],[/istanbul|türkiye|turkey/i,'TRY'],[/brasil|brazil|SP|RJ|DF|cnpj/i,'BRL']];
+    for(const[re,m]of LUGAR)if(re.test(t)){moeda=m;break}}
+  // data
+  let data=null;const ano=y=>y<100?2000+y:y;
+  for(const m of t.matchAll(/(\d{4})[\/.-](\d{1,2})[\/.-](\d{1,2})|(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})/g)){
+    let y,mo,d;if(m[1]){y=+m[1];mo=+m[2];d=+m[3]}else{d=+m[4];mo=+m[5];y=ano(+m[6]);if(mo>12&&d<=12){const x=d;d=mo;mo=x}}
+    if(y>=2000&&y<=2099&&mo>=1&&mo<=12&&d>=1&&d<=31){data=y+'-'+String(mo).padStart(2,'0')+'-'+String(d).padStart(2,'0');break}}
+  // estabelecimento: primeira linha com palavras, que não seja cabeçalho fiscal
+  const CAB=/confirma|booking\s+(confirm|details)|reserva|cnpj|cpf|nif|nipc|adószám|vöen|vat\s*(no|nr|id)|tax\s*id|nota\s*fiscal|cupom|receipt|recibo|invoice|fatura|factura|nyugta|számla|qəbz|documento|extrato|www\.|http|tel[:.]|fone|phone|rua\b|av\.|street|utca|address|endereço|^\W*$/i;
+  let desc='';for(const l of linhas.slice(0,8)){const letras=(l.match(/[A-Za-zÀ-ÿႠ-ჿЀ-ӿ]/g)||[]).length;if(letras>=3&&letras/l.length>.5&&!CAB.test(l)){desc=l.replace(/\s{2,}/g,' ').slice(0,48);break}}
+  if(desc&&desc===desc.toUpperCase())desc=desc.toLowerCase().replace(/(^|\s)\S/g,c=>c.toUpperCase());
+  let cat=null;for(const[k,re]of COMP_CAT)if(re.test(t)){cat=k;break}
+  return{valor:valor!=null?Math.round(valor*100):null,moeda,data,desc,cat}}
+
+if(typeof module!=='undefined')module.exports={analisarComprovante,lerNumero,proporcional,calcularPartes,estadoContexto,analisarPrint,efetivo,lerSplitwise,juntarSplitwise,normNome};
 </script>
 
 <script>
@@ -702,6 +750,41 @@ const _imgs={};async function lerImagem(id){return _imgs[id]=_imgs[id]||REM.lerI
 function verImagem(id,voltar){abrir('Print','<p class="small mute" id="imgSt">Carregando…</p><div id="imgBox"></div>',(voltar?'<button class="btn alt" id="imgVolta">Voltar</button>':'')+'<button class="btn" data-a="fechar">Fechar</button>');
   if(voltar)$('#imgVolta').onclick=voltar;
   lerImagem(id).then(d=>{$('#imgSt').remove();$('#imgBox').innerHTML='<img alt="Print guardado" src="'+d+'" style="width:100%;border-radius:8px;border:1px solid var(--line)">'}).catch(()=>{$('#imgSt').textContent='Não consegui carregar o print.'})}
+// texto do comprovante: foto pelo OCR; PDF pelo texto do próprio PDF (escaneado: OCR das páginas)
+let _pdfjs=null;
+async function pdfjs(){if(!_pdfjs){_pdfjs=import('https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs').then(m=>{m.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';return m})}return _pdfjs}
+async function paginasPdf(fl,max){const pj=await pdfjs();return pj.getDocument({data:await fl.arrayBuffer()}).promise.then(doc=>({doc,n:Math.min(doc.numPages,max)}))}
+async function textoComprovante(fl){
+  if(fl.type==='application/pdf'||/\.pdf$/i.test(fl.name)){
+    if(window.__PDF_TESTE)return window.__PDF_TESTE(fl);
+    const{doc,n}=await paginasPdf(fl,3);let txt='';
+    for(let i=1;i<=n;i++){const pg=await doc.getPage(i),tc=await pg.getTextContent();let y=null;
+      for(const it of tc.items){const yy=Math.round(it.transform[5]);if(y!==null&&Math.abs(yy-y)>3)txt+='\n';else if(y!==null)txt+=' ';txt+=it.str;y=yy}txt+='\n'}
+    if(txt.replace(/\s/g,'').length>=40)return txt;
+    // PDF escaneado: desenha as páginas e passa pelo OCR
+    const T=await carregarTesseract();_wk=_wk||T.createWorker('por+eng');const w=await _wk;let o='';
+    for(let i=1;i<=Math.min(n,2);i++){const pg=await doc.getPage(i),vp=pg.getViewport({scale:2});const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;
+      await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;o+=(await w.recognize(c)).data.text+'\n'}
+    return o}
+  return ocr(fl)}
+// guarda o comprovante: foto comprimida; PDF como PDF (se muito grande, a 1ª página como imagem)
+async function guardarArquivo(fl,grupo){
+  const pdf=fl.type==='application/pdf'||/\.pdf$/i.test(fl.name);
+  if(!pdf){const id=await guardarImagem(fl,'comprovante',grupo);return{id,nome:fl.name,mime:'image/jpeg'}}
+  const dados=await new Promise((ok,er)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=er;r.readAsDataURL(fl)});
+  if(dados.length<=1500000){const id=await REM.salvarImagem({tipo:'comprovante',grupo:grupo||null,nome:fl.name.slice(0,120),mime:'application/pdf',largura:null,altura:null,dados});return{id,nome:fl.name,mime:'application/pdf'}}
+  const{doc}=await paginasPdf(fl,1);const pg=await doc.getPage(1),vp=pg.getViewport({scale:1.6});const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;
+  await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;
+  const blob=await new Promise(ok=>c.toBlob(ok,'image/jpeg',.82));const id=await guardarImagem(new File([blob],fl.name+'.jpg',{type:'image/jpeg'}),'comprovante',grupo);
+  return{id,nome:fl.name+' (1ª página)',mime:'image/jpeg'}}
+function verAnexo(a,voltar){if(!a)return;
+  if(a.mime!=='application/pdf')return verImagem(a.id,voltar);
+  abrir('Comprovante','<p class="small mute" id="pdfSt">Carregando '+esc(a.nome||'PDF')+'…</p>',(voltar?'<button class="btn alt" id="pdfVolta">Voltar</button>':'')+'<button class="btn" data-a="fechar">Fechar</button>');
+  if(voltar)$('#pdfVolta').onclick=voltar;
+  lerImagem(a.id).then(d=>{const bin=atob(d.split(',')[1]),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+    const url=URL.createObjectURL(new Blob([u],{type:'application/pdf'}));
+    $('#pdfSt').outerHTML='<p><a class="btn" href="'+url+'" target="_blank" rel="noopener" download="'+esc(a.nome||'comprovante.pdf')+'">Abrir o PDF</a></p><iframe title="Comprovante" src="'+url+'" style="width:100%;height:60vh;border:1px solid var(--linha);border-radius:10px"></iframe>'})
+    .catch(()=>{$('#pdfSt').textContent='Não consegui carregar o comprovante.'})}
 async function cotacao(de,para){
   try{const r=await fetch('https://api.frankfurter.dev/v1/latest?base='+de+'&symbols='+para);const j=await r.json();if(j.rates&&j.rates[para])return{taxa:j.rates[para],fonte:'BCE, '+dataBR(j.date)}}catch(e){}
   const r=await fetch('https://open.er-api.com/v6/latest/'+de);const j=await r.json();if(j.rates&&j.rates[para])return{taxa:j.rates[para],fonte:'ExchangeRate-API'};throw new Error('sem cotação')}
@@ -718,6 +801,8 @@ function formDespesa(r,gidIni,pidIni){
   if(f.grupo&&membros(f.grupo))f.part=[...new Set([...membros(f.grupo),...f.part])];
   const gsel=D.grupos.filter(g=>!g.arquivado||g.id===f.grupo);
   abrir(ed?'Editar despesa':'Nova despesa',
+   '<div class="conv" id="compBox" style="margin-top:10px"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span style="flex:1;min-width:180px"><b>Comprovante</b><br><span class="small mute" id="compSt">'+(ed&&r.anexo?'Anexado: '+esc(r.anexo.nome||'comprovante'):'Envie a foto ou o PDF e os dados são preenchidos.')+'</span></span>'+
+   (ed&&r.anexo?'<button type="button" class="btn sm alt" id="compVer">Ver</button>':'')+'<label class="btn sm" for="compArq" style="margin:0">'+(ed&&r.anexo?'Trocar':'Foto ou PDF')+'</label><input type="file" id="compArq" accept="image/*,application/pdf" hidden></div><div id="compRes"></div></div>'+
    '<label for="dGrupo">Grupo</label><select id="dGrupo"><option value="">Sem grupo</option>'+gsel.map(g=>'<option value="'+g.id+'"'+(g.id===f.grupo?' selected':'')+'>'+esc(g.nome)+'</option>').join('')+'</select>'+
    '<div id="dPartWrap"><label>Com quem</label><div class="chips" id="dPart"></div><div class="l3" style="margin-top:8px"><input id="dNova" placeholder="Pessoa nova" autocomplete="off"><button class="btn alt" type="button" id="dAdd">Adicionar</button></div></div>'+
    '<label for="dDesc">Descrição</label><input id="dDesc" autocomplete="off" value="'+esc(ed?r.desc:'')+'" placeholder="Ex.: Jantar">'+
@@ -768,6 +853,23 @@ function formDespesa(r,gidIni,pidIni){
     let pg='';if(f.pagModo==='varios'){const s=Object.values(f.pagVals).reduce((a,b)=>a+b,0);if(s!==t)pg=' Pagamentos: '+(s<t?'faltam ':'sobram ')+fmt(Math.abs(t-s),moeda.value)+'.'}
     out.innerHTML=p.erro?'<span class="neg">'+esc(p.erro)+'</span>'+esc(pg):'<span class="mute">'+Object.entries(p.partes).map(([k,v])=>esc(nome(k))+' '+fmt(v,moeda.value)).join(' · ')+'</span>'+(pg?'<span class="neg">'+esc(pg)+'</span>':'')}
   chips();desenhar();if(!ed)$('#dDesc').focus();
+  // comprovante: lê, preenche e guarda junto com a despesa
+  let anexoNovo=null;
+  if($('#compVer'))$('#compVer').onclick=()=>verAnexo(r.anexo);
+  $('#compArq').onchange=async e=>{const fl=e.target.files[0];e.target.value='';if(!fl)return;
+    const st=$('#compSt'),res=$('#compRes');anexoNovo=fl;anexoSalvo=null;st.textContent='Lendo '+fl.name+'… (a primeira leitura demora alguns segundos)';res.innerHTML='';
+    try{const texto=await textoComprovante(fl);const a=analisarComprovante(texto);const feito=[],faltou=[];
+      const marca=id=>{const el=$(id);el.style.outline='2px solid var(--latao)';setTimeout(()=>el.style.outline='',2500)};
+      if(a.desc&&!$('#dDesc').value.trim()){$('#dDesc').value=a.desc;marca('#dDesc');feito.push('descrição')}else if(!a.desc)faltou.push('descrição');
+      if(a.moeda&&eMoeda(a.moeda)){moeda.value=a.moeda;marca('#dMoeda');feito.push('moeda '+a.moeda)}else faltou.push('moeda');
+      if(a.valor){$('#dValor').value=paraCampo(a.valor);marca('#dValor');feito.push('valor')}else faltou.push('valor');
+      if(a.data){$('#dData').value=a.data;marca('#dData');feito.push('data')}else faltou.push('data');
+      if(a.cat){$('#dCat').value=a.cat;marca('#dCat');feito.push('categoria')}
+      resumo();
+      st.textContent=fl.name+(fl.type==='application/pdf'?' (PDF)':'')+' · será guardado com a despesa';
+      res.innerHTML='<p class="small" style="margin:8px 0 0">'+(feito.length?'Preenchido: '+feito.join(', ')+'. ':'')+(faltou.length?'<span class="neg">Não encontrei: '+faltou.join(', ')+'.</span> ':'')+'Confira antes de salvar.</p>'+
+        '<details><summary>Texto lido</summary><pre class="ocr">'+esc(texto.slice(0,4000))+'</pre></details>'}
+    catch(err){st.textContent=fl.name+' · será guardado com a despesa';res.innerHTML='<p class="aviso">Não consegui ler o comprovante ('+esc(err.message||'erro')+'). Preencha os campos; o arquivo fica guardado mesmo assim.</p>'}};
   $('#dGrupo').onchange=e=>{f.grupo=e.target.value||null;f.part=f.grupo?membros(f.grupo).slice():[EU];f.e={};moeda.value=moedaPadrao(f.grupo);chips();desenhar()};
   $('#dPart').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;const id=b.dataset.id;
     if(f.part.includes(id)){if(f.part.length<=1)return;f.part=f.part.filter(x=>x!==id)}else{f.part.push(id);if(f.e.ids&&!f.e.ids.includes(id))f.e.ids.push(id)}chips();desenhar()};
@@ -777,7 +879,8 @@ function formDespesa(r,gidIni,pidIni){
   $('#dModo').onclick=e=>{const b=e.target.closest('button');if(!b)return;lerEntradas();f.modo=b.dataset.m;desenhar()};
   $('#dPag').oninput=resumo;$('#dPag').onchange=resumo;$('#dDiv').oninput=resumo;$('#dDiv').onchange=resumo;
   $('#dValor').oninput=()=>{resumo();W.atual()};moeda.onchange=()=>{resumo();W.atual()};
-  $('#dOk').onclick=()=>{
+  let anexoSalvo=null;
+  $('#dOk').onclick=async()=>{
     lerEntradas();const err=$('#dErro');err.textContent='';
     const t=valor(),desc=$('#dDesc').value.trim();
     if(!desc){err.textContent='Informe a descrição.';return}if(!isFinite(t)||t<=0){err.textContent='Informe o valor.';return}
@@ -786,12 +889,18 @@ function formDespesa(r,gidIni,pidIni){
     let pag;if(f.pagModo==='um')pag={[f.pagUm]:t};else{pag=limpa(f.pagVals);const s=Object.values(pag).reduce((a,b)=>a+b,0);if(s!==t){err.textContent='A soma de quem pagou ('+fmt(s,moeda.value)+') não bate com o total.';return}}
     const cv=W.ler();if(cv.erro){err.textContent=cv.erro;return}
     const rep=$('#dRep').value,data=$('#dData').value||hoje();
+    // o comprovante é gravado no banco antes de fechar; se falhar, a despesa não some e dá para tentar de novo
+    if(anexoNovo&&!anexoSalvo){const bt=$('#dOk');bt.disabled=true;bt.textContent='Guardando o comprovante…';
+      try{anexoSalvo=await guardarArquivo(anexoNovo,f.grupo)}
+      catch(e){bt.disabled=false;bt.textContent=ed?'Salvar':'Adicionar';err.textContent='Não consegui guardar o comprovante ('+(e&&e.message||'erro de rede')+'). Toque em Salvar para tentar de novo.';return}
+      bt.disabled=false;bt.textContent=ed?'Salvar':'Adicionar'}
     const reg=ed?r:{id:uid(),tipo:'desp',criado:Date.now(),coments:[]};
     Object.assign(reg,{grupo:f.grupo,desc,valor:t,moeda:moeda.value,data,cat:$('#dCat').value,pag,part:p.partes,div:{modo:f.modo,e:div.e},nota:$('#dNota').value.trim(),alterado:Date.now()});
     if(cv.conv){const img=reg.conv&&reg.conv.img;reg.conv=cv.conv;if(img&&!W.arquivo)reg.conv.img=img}else delete reg.conv;
     if(reg.conv&&W.arquivo&&W.origem==='print')guardarImagem(W.arquivo,'conversao',reg.grupo).then(id=>{reg.conv.img=id;salvar()}).catch(()=>{});
     if(rep){if(reg.rep!==rep||!reg.repProx)reg.repProx=proxData(data,rep);reg.rep=rep}else{delete reg.rep;delete reg.repProx}
     if(!ed)D.regs.push(reg);
+    if(anexoSalvo)reg.anexo=anexoSalvo;
     log((ed?'Despesa editada: ':'Despesa adicionada: ')+desc+' ('+fmt(t,reg.moeda)+(reg.conv?' → '+fmt(reg.conv.total,reg.conv.para):'')+')'+(f.grupo?' em '+grupo(f.grupo).nome:''),reg.id);
     gerarRecorrentes();salvar();fechar();render()}}
 
@@ -1163,6 +1272,7 @@ function verReg(id){
   else if(r.tipo==='pag'){const e=efetivo(r);h+='<b style="font-size:20px">'+esc(nome(r.de))+' pagou '+esc(nomeObj(r.para))+'</b><br><span class="n" style="font-size:24px;font-weight:800">'+fmt(r.valor,r.moeda)+'</span><p class="small mute">'+dataBR(r.data)+' · '+(g?esc(g.nome):'sem grupo')+'</p>'+(r.conv?'<div class="conv"><b>Convertido: <span class="n">'+fmt(e.valor,e.moeda)+'</span></b><br><span class="small n">1 '+r.moeda+' = '+fmtTaxa(r.conv.taxa)+' '+r.conv.para+' · origem: '+esc(r.conv.origem||'manual')+'</span></div>':'')}
   else if(r.tipo==='saldo')h+='<b style="font-size:20px">'+esc(nome(r.de))+' devia a '+esc(nomeObj(r.para))+'</b><br><span class="n" style="font-size:24px;font-weight:800">'+fmt(r.valor,r.moeda)+'</span><p class="small mute">Saldo importado'+(r.origem?' do '+esc(r.origem):'')+' em '+dataBR(r.data)+(g?' · '+esc(g.nome):'')+'.'+(r.lote?' <button class="btn sm alt" data-a="verLote" data-lote="'+r.lote+'">Ver a importação inteira</button>':'')+'</p>';
   else h+='<b>Conversão de saldos</b><p>'+(g?esc(g.nome)+': ':'')+'dívidas em '+r.de+' convertidas para '+r.para+' em '+dataBR(r.data)+'.</p><p class="n">1 '+r.de+' = '+fmtTaxa(r.taxa)+' '+r.para+(r.origem?' · origem: '+esc(r.origem):'')+'</p>';
+  if(r.anexo)h+='<div class="acoes"><button class="btn sm alt" data-a="verAnexo" data-id="'+r.id+'">Ver comprovante</button></div>';
   if(r.nota)h+='<h3>Observação</h3><p>'+esc(r.nota)+'</p>';
   h+='<h3>Comentários</h3>'+((r.coments||[]).map(c=>'<div class="coment">'+esc(c.txt)+'<br><span class="mute small">'+new Date(c.em).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})+'</span></div>').join('')||'<p class="small mute">Nenhum.</p>')+
     '<div class="l3"><input id="cTxt" placeholder="Escrever comentário" autocomplete="off"><button class="btn alt" id="cOk" type="button">Enviar</button></div>';
@@ -1200,6 +1310,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
   else if(a==='converterGrupo')formConverterGrupo(ds.g);
   else if(a==='importarSw')formImportarSw(ds.g||null);
   else if(a==='verLote')verLote(ds.lote);
+  else if(a==='verAnexo'){const r=D.regs.find(x=>x.id===ds.id);if(r&&r.anexo)verAnexo(r.anexo,()=>verReg(r.id))}
   else if(a==='consolidar')formConsolidar(ds.g);
   else if(a==='reabrir')reabrirSaldo(ds.g);
   else if(a==='copiarPix'){const t=ds.pix;(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>{b.textContent='Copiado'},()=>{prompt('Copie a chave Pix:',t)})}

@@ -24,9 +24,11 @@ Divisão de despesas no estilo do Splitwise, publicada em `pessoal.kovags.com/sp
   ou igual com ajustes; acertos (pagamentos); saldos por pessoa e por grupo, com opção de simplificar dívidas;
   várias moedas; despesas recorrentes; comentários; exclusão com restauração; histórico; busca; resumo por categoria;
   exportação em CSV.
-- **Conversão pelo print:** numa despesa ou num acerto, o print da conversão
-  (Wise, banco, cartão) é lido no próprio navegador com Tesseract.js. O app oferece a taxa efetiva (valor pago ÷ valor
-  recebido, já com tarifas) e o câmbio escrito no print; também aceita taxa digitada ou cotação de referência (BCE).
+- **Ler comprovante:** na despesa, envie a foto ou o PDF do recibo, da nota ou da reserva. O app lê o texto
+  (Tesseract.js para fotos e PDFs escaneados; pdf.js para PDFs com texto) e preenche descrição, valor, moeda, data e
+  categoria, indicando o que não encontrou. O arquivo é gravado na tabela `splitapp_imagens` antes de a despesa ser
+  salva (fotos comprimidas em JPEG; PDFs de até ~1,1 MB como PDF, os maiores como imagem da 1ª página) e fica
+  disponível em "Ver comprovante".
 - **Importar do Splitwise:** lê os prints da tela Saldos de um grupo (pode ser print com rolagem; imagens altas são
   lidas em fatias com sobreposição), junta as dívidas repetidas entre os prints de cada participante, corrige ruídos
   de leitura nos nomes, pede para você indicar quem é você e ligar os nomes às pessoas, e lança tudo como saldos
