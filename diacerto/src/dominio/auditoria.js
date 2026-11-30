@@ -8,11 +8,13 @@ export const ACOES_AUDITADAS = Object.freeze({
   salvarCupom: 'Salvou cupom', liberarRepassesVencidos: 'Liberou repasses', abrirMedida: 'Abriu medida', decidirMedida: 'Decidiu medida',
   responderSolicitacaoTitular: 'Respondeu pedido LGPD',
   salvarRespostaDeAjuda: 'Salvou resposta da base', aprovarRespostaDeAjuda: 'Aprovou resposta da base', aposentarRespostaDeAjuda: 'Aposentou resposta da base',
-  registrarDuvida: 'Registrou dúvida',
+  registrarDuvida: 'Registrou dúvida', registrarCpfDaProfissional: 'Registrou CPF de profissional',
 });
 
+// CPF nunca vai inteiro para a trilha: ficam só os dois últimos dígitos
+const semCpf = (k, x) => (k === 'cpf' && x ? `***${String(x).replace(/\D/g, '').slice(-2)}` : x);
 const resumir = (v, n = 1500) => {
-  const s = JSON.stringify(v ?? null);
+  const s = JSON.stringify(v ?? null, semCpf);
   return s.length > n ? `${s.slice(0, n)}…` : s;
 };
 

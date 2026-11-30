@@ -66,7 +66,7 @@ export const TEXTOS_LEGAIS = Object.freeze({
 
   'termos-profissional': {
     titulo: 'Termos de uso para profissionais',
-    versao: '2026-11-29',
+    versao: '2026-11-30',
     aviso: AVISO,
     secoes: [
       { titulo: '1. Natureza da relação', paragrafos: [
@@ -74,7 +74,7 @@ export const TEXTOS_LEGAIS = Object.freeze({
         'Você define os seus preços, respeitado o valor mínimo da plataforma, os dias e horários da sua agenda e as tarefas que faz. Aceita ou recusa cada pedido livremente e pode atender fora da plataforma.',
       ] },
       { titulo: '2. Cadastro e verificação', paragrafos: [
-        'O cadastro é feito com a equipe do DiaCerto e inclui documento com foto, certidões de antecedentes, referências e uma conversa. Os dados precisam ser verdadeiros e atualizados.',
+        'O cadastro é feito com a equipe do DiaCerto e inclui documento com foto, CPF, certidões de antecedentes, referências e uma conversa. Os dados precisam ser verdadeiros e atualizados. O CPF serve para o informe de rendimentos e para conferir indicações; não aparece para clientes nem para outras profissionais.',
         'O que o cliente vê de você: nome abreviado, iniciais, anos de experiência, regiões, tarefas, preços, avaliações e um resumo do que foi verificado.',
       ] },
       { titulo: '3. Pedidos e atendimentos', paragrafos: [
@@ -100,10 +100,19 @@ export const TEXTOS_LEGAIS = Object.freeze({
       { titulo: '8. Seguro e previdência', paragrafos: [
         'No piloto, o DiaCerto não contrata seguro de acidentes pessoais para as profissionais. Recomendamos contribuir para o INSS como MEI ou contribuinte individual.',
       ] },
-      { titulo: '9. Descredenciamento', paragrafos: [
+      { titulo: '9. Indicação de outras profissionais', paragrafos: [
+        'Você pode indicar outras profissionais com o seu código, que aparece na aba Indicações do app. Envie o código ou o link de convite; não passe ao DiaCerto os dados da outra pessoa. Ela mesma faz o pedido de cadastro e passa pela mesma verificação de todas as profissionais.',
+        'A indicação só vale para quem nunca teve cadastro aprovado no DiaCerto ou está sem atividade na plataforma há mais do prazo em vigor (hoje, um ano). A conferência é feita pelo CPF. Ninguém pode indicar a si mesma.',
+        'Você recebe um bônus, uma única vez por pessoa indicada, quando ela cumpre a qualificação dentro do prazo contado da aprovação dela. Hoje: R$ 100 quando ela conclui 5 atendimentos sem contestação, com pelo menos 3 clientes diferentes, média 4,5 ou mais em pelo menos 3 avaliações e nenhuma ocorrência grave contra ela, em até 60 dias. Os valores podem mudar; vale para cada indicação o que estiver em vigor na aprovação da pessoa indicada.',
+        'Não contam atendimentos contestados nem com clientes que tenham o mesmo celular seu ou da pessoa indicada. Não há limite de indicações.',
+        'O bônus é pago pela plataforma no repasse seguinte à qualificação e aparece no seu extrato e no informe de rendimentos. Você não recebe nenhuma parte do que a pessoa indicada ganha depois, não tem nenhuma função em relação a ela e não responde pelo trabalho dela. Se ela não for aprovada ou não cumprir a qualificação, nada muda para você.',
+        'Na aba Indicações você vê o nome abreviado de quem indicou, quantos serviços ela prestou pela plataforma e o andamento até o bônus. Não vê as avaliações, os clientes nem outros dados dela.',
+        'Indicação feita com fraude, como atendimentos combinados para cumprir a qualificação, anula o bônus e pode levar às medidas do regulamento.',
+      ] },
+      { titulo: '10. Descredenciamento', paragrafos: [
         'O DiaCerto pode descredenciar profissionais em caso de violação destes termos ou do código de conduta, depois de ouvi-las. Não há multa. Você pode pedir o seu descredenciamento a qualquer momento.',
       ] },
-      { titulo: '10. Mudanças, contato e foro', paragrafos: [
+      { titulo: '11. Mudanças, contato e foro', paragrafos: [
         'Quando estes termos mudarem, o app pede o seu aceite da nova versão no próximo acesso.',
         'Contato: [E-MAIL DE ATENDIMENTO]. Vale a lei brasileira. Foro: [FORO A DEFINIR].',
       ] },
@@ -112,7 +121,7 @@ export const TEXTOS_LEGAIS = Object.freeze({
 
   privacidade: {
     titulo: 'Política de privacidade',
-    versao: '2026-11-27',
+    versao: '2026-11-30',
     aviso: AVISO,
     secoes: [
       { titulo: '1. Quem cuida dos seus dados', paragrafos: [
@@ -120,16 +129,18 @@ export const TEXTOS_LEGAIS = Object.freeze({
       ] },
       { titulo: '2. Quais dados tratamos', paragrafos: [
         'De clientes: nome, e-mail da conta Google, celular, endereço, região, reservas, pacotes, avaliações e conversas com o suporte.',
-        'De profissionais: nome, celular, e-mail, documento com foto, certidões de antecedentes, referências, regiões, tarefas, preços, agenda, atendimentos e avaliações.',
+        'De profissionais: nome, celular, e-mail, CPF, documento com foto, certidões de antecedentes, referências, regiões, tarefas, preços, agenda, atendimentos, avaliações e as indicações feitas e recebidas (código usado, andamento e bônus).',
         'De todos: registros de acesso e o aceite destes documentos, com data e versão. Os dados de cartão ficam com o provedor de pagamento; o DiaCerto não os guarda.',
       ] },
       { titulo: '3. Para que usamos e com que base legal', paragrafos: [
         'Para fazer funcionar as reservas, os pacotes, os pagamentos e o suporte, isto é, para executar o contrato com você (art. 7º, V, da LGPD).',
-        'Para cumprir obrigações legais, como as fiscais e a guarda de registros de acesso (art. 7º, II).',
+        'Para cumprir obrigações legais, como as fiscais (inclusive o informe de rendimentos das profissionais, que usa o CPF) e a guarda de registros de acesso (art. 7º, II).',
+        'Para conferir se uma indicação de profissional dá direito a bônus, comparando o CPF da pessoa indicada com os cadastros anteriores, com base no legítimo interesse de prevenir fraudes (art. 7º, IX).',
         'Para a segurança de clientes e profissionais, inclusive a verificação das profissionais, e para prevenir fraudes, com base no legítimo interesse (art. 7º, IX). [BASE LEGAL DA VERIFICAÇÃO DE ANTECEDENTES A CONFIRMAR]',
       ] },
       { titulo: '4. Com quem compartilhamos', paragrafos: [
         'Entre as partes de uma reserva, só o necessário: o cliente vê o perfil público da profissional, e a profissional vê o nome do cliente, as observações e o endereço do atendimento para poder chegar até lá.',
+        'Na indicação entre profissionais, quem indicou vê o nome abreviado da pessoa indicada, quantos serviços ela prestou pela plataforma e o andamento da qualificação para o bônus; não vê avaliações, clientes, CPF nem outros dados dela.',
         'Com prestadores que fazem a plataforma funcionar: login (Google), banco de dados e servidor (Neon, sobre a Amazon Web Services), hospedagem do site (GitHub) e pagamento ([PROVEDOR DE PAGAMENTO]). Com autoridades, quando a lei exigir.',
         'Não vendemos dados pessoais.',
       ] },
