@@ -1,0 +1,129 @@
+{
+    "$schema": "https://getcomposer.org/schema.json",
+    "name": "kovags/diacerto-api",
+    "type": "project",
+    "description": "DiaCerto: API em Laravel com arquitetura em camadas",
+    "keywords": [
+        "laravel",
+        "framework"
+    ],
+    "license": "MIT",
+    "require": {
+        "php": "^8.3",
+        "firebase/php-jwt": "^7.2",
+        "laravel/framework": "^13.17",
+        "laravel/socialite": "^5.33",
+        "laravel/tinker": "^3.0"
+    },
+    "require-dev": {
+        "fakerphp/faker": "^1.23",
+        "laravel/pail": "^1.2.5",
+        "laravel/pao": "^1.0.6",
+        "laravel/pint": "^1.27",
+        "mockery/mockery": "^1.6",
+        "nunomaduro/collision": "^8.6",
+        "phpunit/phpunit": "^12.5.12"
+    },
+    "autoload": {
+        "psr-4": {
+            "App\\": "app/",
+            "Database\\Factories\\": "database/factories/",
+            "Database\\Seeders\\": "database/seeders/"
+        },
+        "files": [
+            "app/Dominio/base.php",
+            "app/Dominio/parametros.php",
+            "app/Dominio/regioes.php",
+            "app/Dominio/regras.php",
+            "app/Dominio/precificacao.php",
+            "app/Dominio/atendimento.php",
+            "app/Dominio/local.php",
+            "app/Dominio/cancelamento.php",
+            "app/Dominio/pacote.php",
+            "app/Dominio/escopo.php",
+            "app/Dominio/cupom.php",
+            "app/Dominio/agenda.php",
+            "app/Dominio/recorrencia.php",
+            "app/Dominio/busca.php",
+            "app/Dominio/candidatura.php",
+            "app/Dominio/ocorrencia.php",
+            "app/Dominio/pessoas.php",
+            "app/Dominio/mensagem.php",
+            "app/Dominio/financeiro.php",
+            "app/Dominio/regulamento.php",
+            "app/Dominio/indicacao_profissional.php",
+            "app/Dominio/ajuda.php",
+            "app/Dominio/indicadores.php",
+            "app/Aplicacao/portas.php",
+            "app/Aplicacao/repasses.php",
+            "app/Aplicacao/indicacao_profissional.php",
+            "app/Aplicacao/cadastro.php",
+            "app/Aplicacao/operacao.php",
+            "app/Aplicacao/acessos.php",
+            "app/Aplicacao/diversos.php",
+            "app/Aplicacao/comunicacao.php",
+            "app/Aplicacao/titular.php",
+            "app/Aplicacao/casos_de_uso.php",
+            "app/Infraestrutura/Postgres/mapeamento.php",
+            "app/Infraestrutura/Postgres/repositorios.php",
+            "app/Infraestrutura/servicos.php"
+        ]
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "setup": [
+            "composer install",
+            "@php -r \"file_exists('.env') || copy('.env.example', '.env');\"",
+            "@php artisan key:generate",
+            "@php artisan migrate --force",
+            "npm install --ignore-scripts",
+            "npm run build"
+        ],
+        "dev": [
+            "Composer\\Config::disableProcessTimeout",
+            "@php artisan dev"
+        ],
+        "test": [
+            "@php artisan config:clear --ansi @no_additional_args",
+            "@php artisan test"
+        ],
+        "post-autoload-dump": [
+            "Illuminate\\Foundation\\ComposerScripts::postAutoloadDump",
+            "@php artisan package:discover --ansi"
+        ],
+        "post-update-cmd": [
+            "@php artisan vendor:publish --tag=laravel-assets --ansi --force"
+        ],
+        "post-root-package-install": [
+            "@php -r \"file_exists('.env') || copy('.env.example', '.env');\""
+        ],
+        "post-create-project-cmd": [
+            "@php artisan key:generate --ansi",
+            "@php -r \"file_exists('database/database.sqlite') || touch('database/database.sqlite');\"",
+            "@php artisan migrate --graceful --ansi"
+        ],
+        "pre-package-uninstall": [
+            "Illuminate\\Foundation\\ComposerScripts::prePackageUninstall"
+        ]
+    },
+    "extra": {
+        "laravel": {
+            "dont-discover": []
+        }
+    },
+    "config": {
+        "optimize-autoloader": true,
+        "preferred-install": "dist",
+        "sort-packages": true,
+        "allow-plugins": {
+            "pestphp/pest-plugin": true,
+            "php-http/discovery": true
+        }
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true
+}

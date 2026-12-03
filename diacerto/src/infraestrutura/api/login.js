@@ -1,25 +1,55 @@
-// Login Google pelo Neon Auth do projeto "diacerto". O token (JWT) vai em cada chamada à API.
+// Login Google pela API do DiaCerto (Laravel). O servidor faz o OAuth com o Google, confere o
+// e-mail e devolve o navegador para cá com o token da sessão no fragmento (#token=...).
+// O token (JWT) vai em cada chamada à API.
 
 export const CONFIG_SERVIDOR = Object.freeze({
-  banco: 'https://ep-noisy-band-bcue15da.c-16.us-east-1.aws.neon.tech/neondb', // projeto Neon "diacerto" (us-east-1)
-  api: 'https://br-silent-meadow-bc96vaxe-api.compute.c-16.us-east-1.aws.neon.tech', // função "api" (Neon Functions)
+  api: 'https://diacerto.kovags.com', // API em PHP (Laravel) na hospedagem compartilhada; banco no Neon em São Paulo
 });
 
+const CHAVE = 'diacerto.sessao';
+
+const lerToken = () => { try { return localStorage.getItem(CHAVE); } catch { return null; } };
+const gravarToken = (t) => { try { if (t) localStorage.setItem(CHAVE, t); else localStorage.removeItem(CHAVE); } catch { /* navegador sem armazenamento */ } };
+
+/** Dados do token (sem conferir a assinatura: quem confere é o servidor). */
+function dadosDo(token) {
+  try {
+    const corpo = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    return JSON.parse(decodeURIComponent(escape(atob(corpo.padEnd(Math.ceil(corpo.length / 4) * 4, '=')))));
+  } catch { return null; }
+}
+
+/** Token ainda válido (com folga de 1 minuto), ou null. */
+function tokenValido() {
+  const t = lerToken();
+  const d = t && dadosDo(t);
+  if (!d || typeof d.exp !== 'number' || d.exp * 1000 < Date.now() + 60e3) { if (t) gravarToken(null); return null; }
+  return t;
+}
+
+/** Na volta do Google: guarda o token do fragmento e limpa o endereço. */
+function receberDoRetorno() {
+  const h = new URLSearchParams(location.hash.slice(1));
+  if (!h.has('token') && !h.has('erroLogin')) return null;
+  if (h.has('token')) gravarToken(h.get('token'));
+  history.replaceState(null, '', location.pathname + location.search);
+  return h.get('erroLogin');
+}
+
 export async function conectarLogin(config = CONFIG_SERVIDOR) {
-  let mod;
-  try { mod = await import('https://esm.sh/@neon/neon-js@0.10.2'); } catch { mod = await import('https://esm.sh/@neondatabase/neon-js'); }
-  const cliente = mod.createClient(config.banco);
+  const erro = receberDoRetorno();
+  if (erro) console.warn(erro);
+  const base = config.api.replace(/\/+$/, '');
   const aqui = location.origin + location.pathname;
-  const sessaoAtual = async () => {
-    try { const r = await cliente.auth.getSession(); return r?.data?.session ? r.data : null; } catch { return null; }
-  };
   return {
-    sessao: sessaoAtual,
-    async token() { return (await sessaoAtual())?.session?.token ?? null; },
-    async entrar() {
-      const r = await cliente.auth.signIn.social({ provider: 'google', callbackURL: aqui });
-      if (r?.error) throw r.error;
+    async sessao() {
+      const t = tokenValido();
+      if (!t) return null;
+      const d = dadosDo(t);
+      return { session: { token: t }, user: { email: d.email, name: d.nome ?? '' } };
     },
-    async sair() { await cliente.auth.signOut(); },
+    async token() { return tokenValido(); },
+    async entrar() { location.assign(`${base}/auth/google?volta=${encodeURIComponent(aqui)}`); },
+    async sair() { gravarToken(null); },
   };
 }

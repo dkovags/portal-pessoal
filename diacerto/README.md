@@ -19,6 +19,13 @@ o comportamento aberto. O código é público, então o fechamento protege os da
 Os dados de clientes e diaristas ainda são fictícios e nenhum pagamento real é feito: autorizações, capturas,
 estornos e avisos ficam registrados na tabela `diacerto.eventos`.
 
+## Servidor em PHP (em migração)
+
+O servidor foi reescrito em PHP (Laravel), com as mesmas camadas e o mesmo contrato da API, em
+`../diacerto-api/` (instruções no README de lá). O banco foi copiado para o projeto Neon `diacerto-sp`
+(AWS São Paulo). Nesta branch, `src/infraestrutura/api/login.js` já usa o login Google da API nova
+(`CONFIG_SERVIDOR.api`). Enquanto a troca não for publicada, o servidor no Neon Functions continua valendo.
+
 ## Marca
 
 - `marca/logo.webp`: logo principal (sem subtítulo, fundo transparente), no topo da tela inicial e na tela de entrada.
