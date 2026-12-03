@@ -1,0 +1,8 @@
+# Só é usado se o subdomínio apontar para esta pasta em vez de public/: manda tudo para public/
+# e bloqueia o acesso direto ao .env e ao código.
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^(\.env|composer\.(json|lock)|artisan)$ - [F,L]
+    RewriteCond %{REQUEST_URI} !^/public/
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>
