@@ -143,6 +143,18 @@ export function criarCasosDeCadastro(dep) {
       return { candidatura: aprovada, diarista, acesso };
     },
 
+    /** Operação registra ou corrige o CPF de uma profissional já aprovada (cadastros anteriores à regra). */
+    async registrarCpfDaProfissional({ candidaturaId, cpf }) {
+      const c = await carregar(candidaturaId);
+      if (c.status !== STATUS_CANDIDATURA.APROVADA) throw new RegraDeNegocioViolada('SITUACAO', 'Para um cadastro em andamento, informe o CPF no próprio cadastro.');
+      const novo = normalizarCpf(cpf);
+      const outra = (await dep.candidaturas.listar()).find((x) => x.id !== c.id && x.cpf === novo && x.status !== STATUS_CANDIDATURA.REPROVADA && x.diaristaId !== c.diaristaId);
+      if (outra) throw new RegraDeNegocioViolada('CPF_EM_USO', `Este CPF já está em outro cadastro (${outra.nome}). Confira antes de registrar.`);
+      const nova = { ...c, cpf: novo };
+      await dep.candidaturas.salvar(nova);
+      return { id: nova.id, diaristaId: nova.diaristaId, cpf: novo };
+    },
+
     async reprovarCandidatura(id, motivo) {
       const c = await carregar(id);
       exigirAberta(c);

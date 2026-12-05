@@ -7,6 +7,9 @@ import { criarInfraestruturaEmMemoria } from '../src/infraestrutura/memoria/inde
 import { criarInfraestruturaPostgres } from '../src/infraestrutura/postgres/index.js';
 import { normalizarCpf, elegibilidadeDaIndicada, progressoDaIndicacao, nomeDaIndicada, reais, PARAMETROS_PADRAO } from '../src/dominio/index.js';
 import { autorizar } from '../src/apresentacao/api/permissoes.js';
+import { comAuditoria } from '../src/aplicacao/auditoria.js';
+import { TEXTOS_LEGAIS } from '../src/apresentacao/textos-legais.js';
+import { DOCUMENTOS_LEGAIS } from '../src/dominio/index.js';
 import { conexaoTeste, prepararBanco, executorPsql } from './postgres-local.js';
 
 const HOJE = new Date(2026, 11, 1, 10);
@@ -166,6 +169,37 @@ test('api: a profissional só vê as próprias indicações; o pedido de contato
   await assert.rejects(autorizar('minhasIndicacoes', [{}], { email: 'c@x.com', papel: 'cliente', clienteId: 'c1' }, infra), { name: 'SemPermissao' });
   const args = [{ nome: 'Ana', celular: '61999990000', codigoIndicacao: 'ABCD1234' }];
   assert.deepEqual(await autorizar('solicitarContato', args, null, infra), args);
+});
+
+test('operação registra o CPF de profissional já aprovada; a trilha não guarda o CPF inteiro', async () => {
+  const infra = criarInfraestruturaEmMemoria({ agora: HOJE });
+  const casos = comAuditoria(criarCasosDeUso(infra), infra, 'op@x.com');
+  await casos.atualizarCandidatura('k2', { cpf: CPF_A, verificacao: tudoOk });
+  await casos.registrarAceiteDaConduta('k2');
+  await casos.aprovarCandidatura('k2');
+  const antiga = await casos.iniciarCadastro({ nome: 'Lurdes Pereira', celular: '61977772222' });
+  await completar(casos, antiga.id, { cpf: CPF_B });
+  await casos.aprovarCandidatura(antiga.id);
+  await infra.candidaturas.salvar({ ...(await infra.candidaturas.obter(antiga.id)), cpf: null }); // cadastro anterior à regra
+  await assert.rejects(casos.registrarCpfDaProfissional({ candidaturaId: antiga.id, cpf: CPF_A }), { codigo: 'CPF_EM_USO' });
+  await assert.rejects(casos.registrarCpfDaProfissional({ candidaturaId: antiga.id, cpf: '123' }), { codigo: 'CPF' });
+  await assert.rejects(casos.registrarCpfDaProfissional({ candidaturaId: 'k1', cpf: CPF_B }), { codigo: 'SITUACAO' });
+  await casos.registrarCpfDaProfissional({ candidaturaId: antiga.id, cpf: '111.444.777-35' });
+  assert.equal((await infra.candidaturas.obter(antiga.id)).cpf, CPF_B);
+  const trilha = (await infra.auditoria.listar()).find((a) => a.acao === 'registrarCpfDaProfissional');
+  assert.ok(trilha);
+  assert.ok(!trilha.detalhes.includes('111.444') && !trilha.detalhes.includes(CPF_B) && trilha.detalhes.includes('***35'));
+});
+
+test('termos e privacidade trazem a regra da indicação e o CPF, em versão nova', () => {
+  const termos = TEXTOS_LEGAIS['termos-profissional'];
+  assert.equal(termos.versao, DOCUMENTOS_LEGAIS['termos-profissional'].versao);
+  assert.equal(TEXTOS_LEGAIS.privacidade.versao, DOCUMENTOS_LEGAIS.privacidade.versao);
+  const texto = termos.secoes.flatMap((s) => [s.titulo, ...s.paragrafos]).join(' ');
+  for (const trecho of ['Indicação de outras profissionais', 'uma única vez', 'CPF', 'não passe ao DiaCerto os dados', 'Não há limite']) assert.ok(texto.includes(trecho), trecho);
+  assert.deepEqual(termos.secoes.map((s) => Number(s.titulo.split('.')[0])), termos.secoes.map((_, i) => i + 1), 'seções numeradas em ordem');
+  const priv = TEXTOS_LEGAIS.privacidade.secoes.flatMap((s) => s.paragrafos).join(' ');
+  assert.ok(priv.includes('CPF') && priv.includes('indicação'));
 });
 
 test('migração 017 só acrescenta e cria as tabelas da indicação', () => {

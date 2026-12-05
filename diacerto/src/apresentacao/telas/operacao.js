@@ -18,14 +18,16 @@ const celularFormatado = (c) => (c.length === 11 ? `(${c.slice(0, 2)}) ${c.slice
 async function abaCadastros(ctx) {
   const lista = await ctx.casos.listarCandidaturas();
   const indicacoes = ctx.casos.indicacoesDeProfissionais ? await ctx.casos.indicacoesDeProfissionais() : [];
+  const semCpf = lista.filter((c) => c.status === 'aprovada' && !c.cpf).length;
   const e = ctx.estado('operacao', { nome: '', celular: '', erro: '' });
   return {
     html: html`
       <section class="pilha">
         ${lista.length === 0 ? html`<p class="cartao mudo">Nenhuma candidatura ainda.</p>` : ''}
+        ${semCpf ? html`<p class="cartao aviso-texto pequeno">${semCpf} ${semCpf === 1 ? 'profissional aprovada está' : 'profissionais aprovadas estão'} sem CPF registrado. Abra o cadastro e registre, para o informe de rendimentos e a conferência de indicações.</p>` : ''}
         ${lista.map((c) => html`
           <a class="cartao pilha-curta" href="#/operacao/cadastro/${c.id}">
-            <div class="entre"><strong>${c.nome}</strong><span class="etiqueta ${c.status === 'reprovada' ? html`neutra` : ''}">${ROTULO[c.status]}</span></div>
+            <div class="entre"><strong>${c.nome}</strong><span class="etiqueta ${c.status === 'reprovada' ? html`neutra` : ''}">${ROTULO[c.status]}${c.status === 'aprovada' && !c.cpf ? ' · sem CPF' : ''}</span></div>
             <span class="mudo pequeno">${celularFormatado(c.celular)} · ${c.regioes.join(', ') || 'região não informada'}</span>
             ${c.status === 'contato' || c.status === 'em_cadastro'
               ? html`<span class="mudo mini">${c.pendencias.length ? `${c.pendencias.length} ${c.pendencias.length === 1 ? 'pendência' : 'pendências'} para aprovar` : 'Pronta para aprovar'}</span>` : ''}

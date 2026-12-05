@@ -24,6 +24,7 @@ export async function telaCadastro(ctx, rota) {
   const encerrada = c.status === 'aprovada' || c.status === 'reprovada';
   const ir = (p) => `#/operacao/cadastro/${id}?passo=${p}`;
 
+  const cpfFormatado = (v) => (v ? `${v.slice(0, 3)}.${v.slice(3, 6)}.${v.slice(6, 9)}-${v.slice(9)}` : '');
   if (encerrada) {
     return { html: html`
       ${cabecalho(c.nome, '#/operacao')}
@@ -31,10 +32,25 @@ export async function telaCadastro(ctx, rota) {
         ? html`<section class="cartao pilha-curta"><strong>Cadastro aprovado</strong>
             <span class="mudo pequeno">O perfil já aparece para os clientes nas regiões ${c.regioes.join(', ')}.</span>
             <span class="mudo pequeno">${c.email ? `Acesso de diarista liberado para ${c.email}.` : 'Sem e-mail informado: libere o acesso dela em Operação, Acessos.'}</span>
-            <a class="btn suave-btn" href="#/profissional/${c.diaristaId}">Ver o perfil publicado</a></section>`
+            <a class="btn suave-btn" href="#/profissional/${c.diaristaId}">Ver o perfil publicado</a></section>
+          <form class="cartao pilha-curta" data-cpf>
+            <strong class="pequeno">CPF ${c.cpf ? cpfFormatado(c.cpf) : 'não registrado'}</strong>
+            <span class="mudo mini">${c.cpf ? 'Corrija só se estiver errado.' : 'Cadastro anterior à regra do CPF: registre para o informe de rendimentos e para a conferência de indicações.'} O CPF não aparece para clientes nem para outras profissionais.</span>
+            <label>CPF<input name="cpf" inputmode="numeric" autocomplete="off" value="${cpfFormatado(c.cpf)}" required></label>
+            ${erro(e.erro)}${e.ok ? html`<p class="ok" role="status">${e.ok}</p>` : ''}
+            <button class="btn contorno">${c.cpf ? 'Corrigir CPF' : 'Registrar CPF'}</button>
+          </form>`
         : html`<section class="cartao pilha-curta"><strong>Cadastro não aprovado</strong>
             <span class="mudo pequeno">Motivo registrado (uso interno): ${c.motivoReprovacao}</span></section>`}
-      <a class="btn contorno" href="#/operacao">Voltar à operação</a>` };
+      <a class="btn contorno" href="#/operacao">Voltar à operação</a>`,
+    ligar(raiz) {
+      raiz.querySelector('[data-cpf]')?.addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        e.erro = ''; e.ok = '';
+        try { await ctx.casos.registrarCpfDaProfissional({ candidaturaId: id, cpf: new FormData(ev.currentTarget).get('cpf') }); e.ok = 'CPF registrado.'; } catch (falha) { e.erro = falha.message; }
+        ctx.redesenhar();
+      });
+    } };
   }
 
   // simulação com as regras comerciais em vigor (comissão, taxa, piso)
