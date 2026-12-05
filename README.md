@@ -36,7 +36,8 @@ diztudo/
   js/dominio/             regras puras, sem tela nem banco (testáveis em Node)
     edital.js             leitura do conteúdo programático e busca no catálogo
     prioridade.js         domínio estimado e prioridade dos tópicos (3 focos)
-    plano.js              plano até a prova, revisões 1/7/30, reta final, véspera só revisão
+    plano.js              plano até a prova, revisões 1/7/30, reta final, véspera só revisão,
+                          7 dias fixos, atrasados (redistribuir até metade do dia ou descartar)
     proficiencia.js       domínio por respostas e lacunas
     material.js           índice de cursos e associação aula -> tópico
     provas.js             gabaritos, incidência, pareamento, itens reais
