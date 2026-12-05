@@ -1,4 +1,0 @@
-# GitHub Pages: publica as interfaces. A API do DizTudo (diztudo/backend) roda no kovags.com, implantada pelo .cpanel.yml.
-exclude:
-  - diztudo/backend
-  - diztudo/tests
