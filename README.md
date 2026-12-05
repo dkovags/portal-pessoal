@@ -23,8 +23,10 @@ Mudou para `splitapp.kovags.com`, publicado pelo repositório [dkovags/SplitApp]
 
 ## DizTudo (`/diztudo/`)
 
-Planejador de estudos para concursos, publicado em `pessoal.kovags.com/diztudo/` direto deste repositório.
-A mesma base de código também roda como protótipo no Claude (com IA); `js/main.js` detecta o ambiente.
+Planejador de estudos para concursos. Mesmo padrão arquitetural do SplitApp: a interface é publicada em
+`pessoal.kovags.com/diztudo/` direto deste repositório (GitHub Pages) e fala só com a API PHP em
+`kovags.com/api/diztudo` (`diztudo/backend/`, implantada pelo `.cpanel.yml` da raiz), que é a única a acessar o banco
+Neon e a IA. A mesma interface também roda como protótipo no Claude (com IA); `js/main.js` detecta o ambiente.
 
 ### Camadas
 
@@ -44,18 +46,26 @@ diztudo/
     bancas.js, datas.js
   js/dados/               onde os dados ficam
     estado.js             forma do estado e migrações
+    api.js                cliente da API (cookie, X-DizTudo) e virada (API_LIGADA, ?api=1)
+    repositorio-api.js    portal pela API: login Google, gravação e registro de acessos
     repositorio-local.js  navegador (protótipo)
-    repositorio-neon.js   Neon + login Google (portal) e registro de acessos
+    repositorio-neon.js   versão anterior (Neon Auth + Data API), mantida até a virada
     catalogo.js           editais estruturados, exemplo e banco de questões de exemplo
   js/servicos/            integrações
-    ia.js                 IA (Claude no protótipo; ausente no portal por enquanto)
+    ia.js                 pedidos à IA (os mesmos no protótipo e no portal)
+    ia-api.js             IA pela API (chave e limite diário no servidor)
     pdf.js                leitura de PDF no navegador (pdf.js)
   js/ui/                  uma tela por aba + app.js, que junta tudo
-  tests/dominio.test.mjs  testes do domínio
+  backend/                API PHP: Http → Controller → Application → Domain → Repository → Infra
+                          (detalhes, rotas, publicação e virada em backend/README.md)
+  tests/                  testes do domínio e do cliente da API
 ```
 
-Testes: `node --test diztudo/tests/dominio.test.mjs`
+Testes: `node --test diztudo/tests/*.test.mjs` e `php diztudo/backend/tests/rodar.php`
+(a API inteira, com banco: `diztudo/backend/tests/integracao.php` num Postgres local).
 
-- **Acesso:** login Google pelo Neon Auth do projeto Neon `diztudo` (sa-east-1). Só `kovags@gmail.com` entra.
-- **Dados:** schema `diztudo` (tabelas `estado` e `autorizados`), lido pela Data API, com RLS por usuário e e-mail autorizado.
-- **IA:** desligada no portal. Ligá-la exige uma função no servidor com a chave da API da Anthropic, implementando a mesma interface de `js/servicos/ia.js`.
+- **Acesso:** login Google feito pela API (OAuth com PKCE), sessão em cookie HttpOnly. Entram o dono e os e-mails de `diztudo.autorizados`.
+- **Dados:** schema `diztudo` no projeto Neon `diztudo` (sa-east-1), acessado só pela API com o papel `diztudo_api`.
+  Até a virada (`API_LIGADA` em `js/dados/api.js`), o portal segue na versão anterior (Neon Auth + Data API, tabela `estado`);
+  `?api=1` testa a API, que traz o estado antigo na primeira carga.
+- **IA:** pela API, com a chave da Anthropic no `config.php` do servidor e limite diário por usuário. Sem chave, a interface esconde os recursos.
