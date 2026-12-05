@@ -23,12 +23,38 @@ Mudou para `splitapp.kovags.com`, publicado pelo repositório [dkovags/SplitApp]
 
 ## DizTudo (`/diztudo/`)
 
-Planejador de estudos para concursos, publicado em `pessoal.kovags.com/diztudo/` direto deste repositório
-(é uma página real daqui, não passa pela porta do cPanel).
+Planejador de estudos para concursos, publicado em `pessoal.kovags.com/diztudo/` direto deste repositório.
+A mesma base de código também roda como protótipo no Claude (com IA); `js/main.js` detecta o ambiente.
+
+### Camadas
+
+```
+diztudo/
+  index.html              marcação das telas
+  css/diztudo.css         visual (marca roxo e laranja, impressão)
+  js/main.js              ponto de entrada: escolhe repositório e IA conforme o ambiente
+  js/dominio/             regras puras, sem tela nem banco (testáveis em Node)
+    edital.js             leitura do conteúdo programático e busca no catálogo
+    prioridade.js         domínio estimado e prioridade dos tópicos (3 focos)
+    plano.js              plano até a prova, revisões 1/7/30, reta final, véspera só revisão
+    proficiencia.js       domínio por respostas e lacunas
+    material.js           índice de cursos e associação aula -> tópico
+    provas.js             gabaritos, incidência, pareamento, itens reais
+    bancas.js, datas.js
+  js/dados/               onde os dados ficam
+    estado.js             forma do estado e migrações
+    repositorio-local.js  navegador (protótipo)
+    repositorio-neon.js   Neon + login Google (portal) e registro de acessos
+    catalogo.js           editais estruturados, exemplo e banco de questões de exemplo
+  js/servicos/            integrações
+    ia.js                 IA (Claude no protótipo; ausente no portal por enquanto)
+    pdf.js                leitura de PDF no navegador (pdf.js)
+  js/ui/                  uma tela por aba + app.js, que junta tudo
+  tests/dominio.test.mjs  testes do domínio
+```
+
+Testes: `node --test diztudo/tests/dominio.test.mjs`
 
 - **Acesso:** login Google pelo Neon Auth do projeto Neon `diztudo` (sa-east-1). Só `kovags@gmail.com` entra.
-- **Dados:** tabela `public.estado` (um registro por usuário, com `dados` e `provas` em JSONB), lida pela Data API.
-  A RLS só libera a linha do próprio usuário e só se o e-mail dele estiver em `public.autorizados`. Para dar acesso
-  a outra pessoa, inclua o e-mail nessa tabela e na constante `PERMITIDO` da página.
-- **IA:** desligada nesta versão (geração de questões, extração de edital e separação de itens de provas).
-  Ligá-la exige uma função no servidor com a chave da API da Anthropic.
+- **Dados:** schema `diztudo` (tabelas `estado` e `autorizados`), lido pela Data API, com RLS por usuário e e-mail autorizado.
+- **IA:** desligada no portal. Ligá-la exige uma função no servidor com a chave da API da Anthropic, implementando a mesma interface de `js/servicos/ia.js`.
