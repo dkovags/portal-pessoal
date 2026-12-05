@@ -68,4 +68,4 @@ Testes: `node --test diztudo/tests/*.test.mjs` e `php diztudo/backend/tests/roda
 - **Dados:** schema `diztudo` no projeto Neon `diztudo` (sa-east-1), acessado só pela API com o papel `diztudo_api`.
   Até a virada (`API_LIGADA` em `js/dados/api.js`), o portal segue na versão anterior (Neon Auth + Data API, tabela `estado`);
   `?api=1` testa a API, que traz o estado antigo na primeira carga.
-- **IA:** pela API, com a chave da Anthropic no `config.php` do servidor e limite diário por usuário. Sem chave, a interface esconde os recursos.
+- **IA:** pela API, com o Gemini (nível gratuito do Google AI Studio) ou a Anthropic; a chave fica no `config.php` do servidor, com limite diário por usuário. Sem chave, a interface esconde os recursos.
